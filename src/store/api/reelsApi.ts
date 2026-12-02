@@ -1,7 +1,7 @@
 import { endpoints } from '@/services/api/endpoints';
 import type { Paginated } from '@/types/api';
 import type { Podcast } from '@/types/models';
-import { normalizePodcast } from '@/utils/podcast';
+import { fromPopulatedPodcast, normalizePodcast } from '@/utils/podcast';
 import { baseApi } from './baseApi';
 
 /** Clips per page. Small pages keep the first clip on screen fast; the next page loads ahead of the user. */
@@ -30,9 +30,11 @@ export const reelsApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'Clip', id: 'LIST' }],
     }),
 
+    // Any podcast (clip or episode): reels, the player, podcast detail and push taps all read it.
+    // Legacy rows without `type`: ≤ 2 min is a clip.
     getClip: build.query<Podcast, string>({
       query: (id) => endpoints.podcast.single(id),
-      transformResponse: normalizeClip,
+      transformResponse: fromPopulatedPodcast,
       providesTags: (_r, _e, id) => [{ type: 'Clip', id }],
     }),
 

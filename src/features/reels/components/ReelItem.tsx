@@ -17,7 +17,7 @@ import { useGetClipQuery, useRecordClipViewMutation, useToggleClipBookmarkMutati
 import { colors } from '@/theme';
 import type { Podcast } from '@/types/models';
 import { formatCount } from '@/utils/format';
-import { isVideo, ownerName, ownerOf, playbackUrl } from '@/utils/podcast';
+import { isVideo, ownerName, ownerOf, ownerRoute, playbackUrl } from '@/utils/podcast';
 import { sharePodcast } from '@/utils/share';
 import { fillsScreen, fitRect, useVideoAspect } from '../videoLayout';
 import { ReelScrubber } from './ReelScrubber';
@@ -26,7 +26,23 @@ import { ReelScrubber } from './ReelScrubber';
 const VIEW_AFTER_MS = 2000;
 const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as const;
 
-const Action = ({ icon: Icon, label, onPress, active, activeColor = colors.live, disabled, a11y }: { icon: LucideIcon; label?: string; onPress: () => void; active?: boolean; activeColor?: string; disabled?: boolean; a11y: string }) => (
+const Action = ({
+  icon: Icon,
+  label,
+  onPress,
+  active,
+  activeColor = colors.live,
+  disabled,
+  a11y,
+}: {
+  icon: LucideIcon;
+  label?: string;
+  onPress: () => void;
+  active?: boolean;
+  activeColor?: string;
+  disabled?: boolean;
+  a11y: string;
+}) => (
   <Touchable haptic scaleTo={0.85} onPress={onPress} disabled={disabled} className="items-center" accessibilityLabel={a11y} accessibilityState={{ selected: !!active, disabled }}>
     <View className="h-12 w-12 items-center justify-center rounded-full bg-black/30">
       <Icon size={27} color={active ? activeColor : colors.white} fill={active ? activeColor : 'none'} strokeWidth={1.9} />
@@ -141,7 +157,10 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
   };
 
   const doubleTap = Gesture.Tap().numberOfTaps(2).runOnJS(true).onEnd(doubleTapLike);
-  const singleTap = Gesture.Tap().runOnJS(true).requireExternalGestureToFail(doubleTap).onEnd(() => setUserPaused((p) => !p));
+  const singleTap = Gesture.Tap()
+    .runOnJS(true)
+    .requireExternalGestureToFail(doubleTap)
+    .onEnd(() => setUserPaused((p) => !p));
 
   /* ------------------------------------------------------------ render */
   const owner = ownerOf(detail ?? clip);
@@ -222,7 +241,13 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
 
       {/* Like TikTok: while seeking only the picture, the bar and the time are on screen. */}
       <View className="absolute right-3 items-center gap-5" style={{ bottom: bottomInset + 36, opacity: scrubbing ? 0 : 1 }} pointerEvents={scrubbing ? 'none' : 'box-none'}>
-        <Touchable onPress={() => owner && navigation.navigate('StationDetail', { id: owner._id })} accessibilityLabel={`Open ${name}`}>
+        <Touchable
+          onPress={() => {
+            const link = ownerRoute(detail ?? clip);
+            if (link) navigation.navigate('BroadcasterProfile', { ...link, name, avatar: owner?.profile_image });
+          }}
+          accessibilityLabel={`Open ${name}'s profile`}
+        >
           <Avatar uri={owner?.profile_image} name={name} size={46} ring />
         </Touchable>
         <Action icon={Heart} label={formatCount(likes)} active={liked} disabled={!ready} onPress={() => void toggleLike(clip._id)} a11y={liked ? 'Unlike' : 'Like'} />

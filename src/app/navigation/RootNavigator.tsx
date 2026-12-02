@@ -24,6 +24,8 @@ import { EditProfileScreen } from '@/features/profile/screens/EditProfileScreen'
 import { SubscriptionScreen } from '@/features/profile/screens/SubscriptionScreen';
 import { RadioPlayerScreen } from '@/features/radio/screens/RadioPlayerScreen';
 import { RecordPlayerScreen } from '@/features/radio/screens/RecordPlayerScreen';
+import { BroadcasterProfileScreen } from '@/features/radio/screens/BroadcasterProfileScreen';
+import { LiveRecordingScreen } from '@/features/radio/screens/LiveRecordingScreen';
 import { StationDetailScreen } from '@/features/radio/screens/StationDetailScreen';
 import { StationsScreen } from '@/features/radio/screens/StationsScreen';
 import { ReelsViewerScreen } from '@/features/reels/screens/ReelsScreens';
@@ -101,6 +103,8 @@ export function RootNavigator() {
             <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
             <Stack.Screen name="Stations" component={StationsScreen} />
             <Stack.Screen name="StationDetail" component={StationDetailScreen} />
+            <Stack.Screen name="BroadcasterProfile" component={BroadcasterProfileScreen} />
+            <Stack.Screen name="LiveRecording" component={LiveRecordingScreen} />
             <Stack.Screen name="Playlists" component={PlaylistsScreen} />
             <Stack.Screen name="Playlist" component={PlaylistScreen} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} />

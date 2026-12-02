@@ -29,6 +29,16 @@ interface ProfileDoc {
   isApproved?: boolean;
 }
 
+/** Fields a user can change on their own profile. */
+export interface ProfileUpdate {
+  name: string;
+  phone?: string;
+  address?: string;
+  gender?: Gender;
+  /** Public URL of an already-uploaded image. */
+  profile_image?: string;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;
@@ -55,7 +65,10 @@ const APP_ROLES: readonly UserRole[] = ['user', 'creator'];
 const decodeJwt = (token: string): { id?: string; profileId?: string; email?: string; role?: UserRole } => {
   try {
     const payload = token.split('.')[1] ?? '';
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(payload.length / 4) * 4, '=');
+    const base64 = payload
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+      .padEnd(Math.ceil(payload.length / 4) * 4, '=');
     return JSON.parse(globalThis.atob(base64));
   } catch {
     return {};
@@ -212,6 +225,30 @@ export const authApi = baseApi.injectEndpoints({
       },
     }),
 
+    /**
+     * Save the signed-in user's profile (listener → `/normal-user/update-profile`, creator →
+     * `/creator/update-profile`). JSON only: a new photo is uploaded to S3 first. The server keeps
+     * only editable fields (never email / approval). The saved document replaces the stored profile.
+     */
+    updateMyProfile: build.mutation<NormalUserProfile, ProfileUpdate>({
+      queryFn: async (body, api, _extra, baseQuery) => {
+        const role = (api.getState() as { auth: { user: User | null } }).auth.user?.role;
+        const url = role === 'creator' ? endpoints.user.updateCreatorProfile : endpoints.user.updateProfile;
+        const res = await baseQuery({ url, method: 'PATCH', body });
+        if (res.error) return { error: res.error as ApiErrorShape };
+        return { data: toProfile(res.data as ProfileDoc) };
+      },
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(profileLoaded({ profile: data }));
+        } catch {
+          /* surfaced by the hook */
+        }
+      },
+      invalidatesTags: ['Profile'],
+    }),
+
     /** `/user/delete-account` — needs the current password. */
     deleteAccount: build.mutation<void, { password: string }>({
       query: (arg) => ({ url: endpoints.user.deleteAccount, method: 'DELETE', body: arg }),
@@ -239,5 +276,6 @@ export const {
   useResetPasswordMutation,
   useChangePasswordMutation,
   useGetMyProfileQuery,
+  useUpdateMyProfileMutation,
   useDeleteAccountMutation,
 } = authApi;

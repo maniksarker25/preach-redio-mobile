@@ -20,11 +20,12 @@ export const endpoints = {
   user: {
     me: '/user/get-my-profile',
     updateProfile: '/normal-user/update-profile',
+    updateCreatorProfile: '/creator/update-profile',
     deleteAccount: '/user/delete-account',
   },
   podcast: {
     home: '/podcast/get-home-data',
-    all: '/podcast/all', // ?type=clip|episode&sort=popular&category=&subCategory=&searchTerm=&page=&limit=
+    all: '/podcast/all', // ?type=clip|episode&sort=popular&category=&exclude=&searchTerm=&page=&limit=
     single: (id: string) => `/podcast/get-single/${id}`,
     myPodcasts: '/podcast/my-podcasts',
     create: '/podcast/create',
@@ -72,7 +73,8 @@ export const endpoints = {
     joinToken: '/live-stream/get-join-token',
     myRoom: '/live-stream/get-my-live-room',
     end: (id: string) => `/live-stream/end-live/${id}`,
-    previous: '/live-stream/get-previous-live',
+    /** Ended lives with a recording (`?station=|creator=&page=`). Non-admins only get public ones. */
+    previous: '/live-session/get-previous-live',
   },
   notification: {
     mine: '/notification/get-notifications',

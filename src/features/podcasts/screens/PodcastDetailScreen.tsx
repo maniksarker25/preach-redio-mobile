@@ -10,22 +10,24 @@ import { AppText } from '@/components/common/AppText';
 import { Button } from '@/components/common/Button';
 import { Chip } from '@/components/common/Chip';
 import { IconButton } from '@/components/common/IconButton';
-import { ErrorState, Skeleton } from '@/components/common/States';
+import { EmptyState, ErrorState, Skeleton } from '@/components/common/States';
 import { Touchable } from '@/components/common/Touchable';
 import { ScreenHeader } from '@/components/layouts/ScreenHeader';
 import { Screen } from '@/components/layouts/Screen';
 import { Artwork } from '@/components/media/Artwork';
 import { BlurredBackdrop } from '@/components/media/BlurredBackdrop';
 import { ProgressLine } from '@/components/media/Seekbar';
-import { useComments, usePodcast, useRelatedPodcasts } from '@/hooks/queries';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useMediaActions } from '@/hooks/useMediaActions';
+import { useGetCommentThreadInfiniteQuery } from '@/store/api/commentsApi';
+import { useGetRelatedEpisodesQuery } from '@/store/api/episodesApi';
+import { useToggleFavoriteMutation } from '@/store/api/favoritesApi';
+import { useGetClipQuery, useToggleClipLikeMutation } from '@/store/api/reelsApi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useIsCurrent, usePlayerStore } from '@/store/playerStore';
 import { colors, GUTTER, shadow } from '@/theme';
-import type { Podcast } from '@/types/models';
 import { formatCount, formatLength, podcastSeconds, timeAgo } from '@/utils/format';
-import { isVideo, ownerOf, ownerName } from '@/utils/podcast';
+import { isVideo, ownerOf, ownerName, ownerRoute } from '@/utils/podcast';
 import { sharePodcast } from '@/utils/share';
 
 const Stat = ({ icon: Icon, label }: { icon: typeof Eye; label: string }) => (
@@ -37,21 +39,27 @@ const Stat = ({ icon: Icon, label }: { icon: typeof Eye; label: string }) => (
   </View>
 );
 
+/**
+ * Podcast detail — live: `get-single` (with the viewer's like / bookmark), like and save, the latest
+ * comment and count (opens the live comment sheet), and "More like this" from the same category.
+ */
 export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'PodcastDetail'>) {
   const { id } = route.params;
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const bottom = useBottomSpace(false);
-  const query = usePodcast(id);
-  const related = useRelatedPodcasts(id);
-  const comments = useComments(id);
+  const query = useGetClipQuery(id);
+  const categoryId = query.data?.category?._id;
+  const related = useGetRelatedEpisodesQuery({ categoryId: categoryId ?? '', excludeId: id }, { skip: !categoryId });
+  const comments = useGetCommentThreadInfiniteQuery(id);
+  const [toggleLike] = useToggleClipLikeMutation();
+  const [toggleFavorite] = useToggleFavoriteMutation();
   const { play, openDetail } = useMediaActions();
   const [expanded, setExpanded] = useState(false);
 
-  const liked = useLibraryStore((s) => Boolean(s.liked[id]));
-  const bookmarked = useLibraryStore((s) => Boolean(s.bookmarked[id]));
+  const liked = Boolean(query.data?.isLike);
+  const bookmarked = Boolean(query.data?.isBookmark);
   const saved = useLibraryStore((s) => s.progress[id] ?? 0);
-  const { toggleLike, toggleBookmark } = useLibraryStore.getState();
   const current = useIsCurrent(id);
   const playing = usePlayerStore((s) => current && s.isPlaying);
   const toggle = usePlayerStore((s) => s.toggle);
@@ -80,10 +88,11 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
     );
   }
   if (query.isError || !p) {
+    const gone = (query.error as { status?: number } | undefined)?.status === 404;
     return (
       <Screen>
         <ScreenHeader />
-        <ErrorState message="This message may have been removed." onRetry={() => void query.refetch()} />
+        {gone ? <EmptyState icon={Play} title="Message not available" message="It may have been removed by its creator." /> : <ErrorState onRetry={() => void query.refetch()} />}
       </Screen>
     );
   }
@@ -91,22 +100,22 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
   const seconds = podcastSeconds(p);
   const owner = ownerOf(p);
   const video = isVideo(p);
-  const asPodcast = p as unknown as Podcast;
   const resume = saved > 15 && saved < seconds - 15;
   const artW = video ? width - GUTTER * 2 : Math.min(width * 0.64, 280);
   const artH = video ? (artW * 9) / 16 : artW;
 
-  const onPrimary = () => (current ? toggle() : play(asPodcast, [asPodcast, ...(related.data ?? [])]));
+  const firstComment = comments.data?.pages[0]?.result[0];
+  const commentCount = p.totalComments ?? comments.data?.pages[0]?.meta.total ?? 0;
+  const openComments = () => navigation.navigate('ClipComments', { podcastId: id });
+
+  const onPrimary = () => (current ? toggle() : play(p, [p, ...(related.data ?? [])]));
   const primaryLabel = current ? (playing ? 'Pause' : 'Resume') : video ? 'Watch now' : resume ? `Resume · ${formatLength(seconds - saved)} left` : 'Play';
 
   return (
     <Screen>
       <BlurredBackdrop uri={p.coverImage} />
       <View className="z-10">
-        <ScreenHeader
-          right={<IconButton icon={Share2} onPress={() => void sharePodcast(p)} accessibilityLabel="Share" />}
-          title={undefined}
-        />
+        <ScreenHeader right={<IconButton icon={Share2} onPress={() => void sharePodcast(p)} accessibilityLabel="Share" />} title={undefined} />
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 64, right: 64, top: 0, height: 56, alignItems: 'center', justifyContent: 'center' }, headerTitle]}>
           <AppText variant="title" numberOfLines={1}>
             {p.title}
@@ -131,14 +140,23 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
 
         <View style={{ paddingHorizontal: GUTTER }} className="mt-7">
           <View className="flex-row flex-wrap gap-2">
-            <Chip label={p.category.name} onPress={() => navigation.navigate('Category', { id: p.category._id })} />
+            {/* The category screen is not live yet, so this is a label for now. */}
+            <Chip label={p.category.name} />
           </View>
 
           <AppText variant="h1" className="mt-4">
             {p.title}
           </AppText>
 
-          <Touchable onPress={() => owner && navigation.navigate('StationDetail', { id: owner._id })} className="mt-4 flex-row items-center self-start" accessibilityLabel={`Open ${ownerName(p)}`}>
+          <Touchable
+            onPress={() => {
+              const link = ownerRoute(p);
+              if (link) navigation.navigate('BroadcasterProfile', { ...link, name: ownerName(p), avatar: owner?.profile_image });
+            }}
+            disabled={!ownerRoute(p)}
+            className="mt-4 flex-row items-center self-start"
+            accessibilityLabel={`Open ${ownerName(p)}'s profile`}
+          >
             <Avatar uri={owner?.profile_image} name={ownerName(p)} size={36} />
             <View className="ml-2.5">
               <AppText variant="title">{ownerName(p)}</AppText>
@@ -151,7 +169,7 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
           <View className="mt-5 flex-row gap-5">
             <Stat icon={Clock} label={formatLength(seconds)} />
             <Stat icon={Eye} label={`${formatCount(p.totalView)} plays`} />
-            <Stat icon={Heart} label={formatCount(p.totalLikes + (liked ? 1 : 0))} />
+            <Stat icon={Heart} label={formatCount(p.totalLikes)} />
           </View>
 
           <Button label={primaryLabel} icon={Play} onPress={onPrimary} size="lg" fullWidth className="mt-6" />
@@ -162,10 +180,17 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
           ) : null}
 
           <View className="mt-5 flex-row justify-around rounded-xl border border-line bg-ink-800/70 py-1.5">
-            <IconButton icon={Heart} fill active={liked} onPress={() => toggleLike(id)} accessibilityLabel={liked ? 'Unlike' : 'Like'} />
-            <IconButton icon={Bookmark} fill active={bookmarked} activeColor={colors.white} onPress={() => toggleBookmark(id)} accessibilityLabel={bookmarked ? 'Remove bookmark' : 'Bookmark'} />
+            <IconButton icon={Heart} fill active={liked} onPress={() => void toggleLike(id)} accessibilityLabel={liked ? 'Unlike' : 'Like'} />
+            <IconButton
+              icon={Bookmark}
+              fill
+              active={bookmarked}
+              activeColor={colors.white}
+              onPress={() => void toggleFavorite({ podcast: p, saved: !bookmarked })}
+              accessibilityLabel={bookmarked ? 'Remove from favorites' : 'Save to favorites'}
+            />
             <IconButton icon={ListPlus} onPress={() => navigation.navigate('AddToPlaylist', { podcastId: id })} accessibilityLabel="Add to playlist" />
-            <IconButton icon={MessageCircle} onPress={() => navigation.navigate('Comments', { podcastId: id })} accessibilityLabel="Comments" />
+            <IconButton icon={MessageCircle} onPress={openComments} accessibilityLabel="Comments" />
           </View>
 
           <AppText variant="h3" className="mb-2 mt-8">
@@ -174,7 +199,7 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
           <AppText variant="body" tone="secondary" numberOfLines={expanded ? undefined : 4}>
             {p.description}
           </AppText>
-          {p.description.length > 160 ? (
+          {(p.description ?? '').length > 160 ? (
             <Touchable onPress={() => setExpanded((e) => !e)} className="mt-1.5 self-start">
               <AppText variant="label" tone="brand">
                 {expanded ? 'Show less' : 'Read more'}
@@ -193,18 +218,18 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
             </View>
           ) : null}
 
-          <Touchable onPress={() => navigation.navigate('Comments', { podcastId: id })} className="mt-8 rounded-xl border border-line bg-ink-800 p-4" accessibilityLabel="Open comments">
+          <Touchable onPress={openComments} className="mt-8 rounded-xl border border-line bg-ink-800 p-4" accessibilityLabel={`Open comments, ${commentCount}`}>
             <View className="flex-row items-center justify-between">
               <AppText variant="h3">Comments</AppText>
               <AppText variant="label" tone="muted">
-                {comments.data?.length ?? 0}
+                {formatCount(commentCount)}
               </AppText>
             </View>
-            {comments.data?.[0] ? (
+            {firstComment ? (
               <View className="mt-3 flex-row">
-                <Avatar uri={comments.data[0].commentor.profile_image} name={comments.data[0].commentor.name} size={28} />
+                <Avatar uri={firstComment.commentor.profile_image} name={firstComment.commentor.name} size={28} />
                 <AppText variant="bodySm" tone="secondary" numberOfLines={2} className="ml-2.5 flex-1">
-                  {comments.data[0].text}
+                  {firstComment.text}
                 </AppText>
               </View>
             ) : (

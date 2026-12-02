@@ -40,6 +40,14 @@ export const episodesApi = baseApi.injectEndpoints({
       providesTags: (_r, _e, sort) => [{ type: 'Episode', id: sort }],
     }),
 
+    /** "More like this": newest episodes in the same category, without the one being viewed. */
+    getRelatedEpisodes: build.query<Podcast[], { categoryId: string; excludeId: string }>({
+      query: ({ categoryId, excludeId }) => ({ url: endpoints.podcast.all, params: { type: 'episode', category: categoryId, exclude: excludeId, limit: EPISODES_PAGE_SIZE } }),
+      // Older servers ignore `exclude`: drop it here too.
+      transformResponse: (res: Paginated<Podcast>, _meta, { excludeId }) => normalizePage(res).result.filter((p) => p._id !== excludeId),
+      providesTags: [{ type: 'Episode', id: 'related' }],
+    }),
+
     getEpisodePage: build.query<Paginated<Podcast>, { sort: EpisodeSort; page: number }>({
       query: ({ sort, page }) => ({ url: endpoints.podcast.all, params: episodeParams(sort, page) }),
       transformResponse: normalizePage,
@@ -48,4 +56,4 @@ export const episodesApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetEpisodeFeedInfiniteQuery } = episodesApi;
+export const { useGetEpisodeFeedInfiniteQuery, useGetRelatedEpisodesQuery } = episodesApi;

@@ -47,6 +47,10 @@ export type RootStackParamList = {
   // Radio
   Stations: undefined;
   StationDetail: { id: string };
+  /** Live creator / station profile. `name` and `avatar` (when known) draw the header before it loads. */
+  BroadcasterProfile: { kind: 'creator' | 'station'; id: string; name?: string; avatar?: string };
+  /** Plays a past live's recording. */
+  LiveRecording: { url: string; title: string; ownerName?: string; startedAt?: string; durationSec?: number };
   RadioPlayer: undefined;
 
   // Library
@@ -74,14 +78,8 @@ export type RootStackParamList = {
 };
 
 export type RootScreenProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;
-export type AuthScreenProps<T extends keyof AuthStackParamList> = CompositeScreenProps<
-  NativeStackScreenProps<AuthStackParamList, T>,
-  NativeStackScreenProps<RootStackParamList>
->;
-export type TabScreenProps<T extends keyof MainTabParamList> = CompositeScreenProps<
-  BottomTabScreenProps<MainTabParamList, T>,
-  NativeStackScreenProps<RootStackParamList>
->;
+export type AuthScreenProps<T extends keyof AuthStackParamList> = CompositeScreenProps<NativeStackScreenProps<AuthStackParamList, T>, NativeStackScreenProps<RootStackParamList>>;
+export type TabScreenProps<T extends keyof MainTabParamList> = CompositeScreenProps<BottomTabScreenProps<MainTabParamList, T>, NativeStackScreenProps<RootStackParamList>>;
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace

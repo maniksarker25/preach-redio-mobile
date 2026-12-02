@@ -43,3 +43,7 @@ export const fromPopulatedPodcast = (p: Podcast): Podcast =>
     { ...p, category: p.category ?? { _id: '', name: 'Podcast' }, subCategory: p.subCategory ?? { _id: '', name: '' } },
     podcastSeconds({ duration: p.duration ?? 0, durationSeconds: p.durationSeconds }) <= CLIP_MAX_SECONDS ? 'clip' : 'episode',
   );
+
+/** Where the owner's profile lives: a creator (by id) or the official station. */
+export const ownerRoute = (p: Pick<Podcast, 'creator' | 'station'>): { kind: 'creator' | 'station'; id: string } | null =>
+  p.creator?._id ? { kind: 'creator', id: p.creator._id } : p.station?._id ? { kind: 'station', id: p.station._id } : null;

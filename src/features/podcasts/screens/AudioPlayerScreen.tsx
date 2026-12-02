@@ -9,14 +9,14 @@ import { IconButton } from '@/components/common/IconButton';
 import { Touchable } from '@/components/common/Touchable';
 import { Screen } from '@/components/layouts/Screen';
 import { Seekbar } from '@/components/media/Seekbar';
-import { useBroadcaster } from '@/hooks/queries';
+import { useGetCreatorProfileQuery, useGetStationProfileQuery } from '@/store/api/profilesApi';
 import { useToggleFavoriteMutation } from '@/store/api/favoritesApi';
 import { useGetClipQuery } from '@/store/api/reelsApi';
 import { useLibraryStore } from '@/store/libraryStore';
 import { usePlayerStore } from '@/store/playerStore';
 import { colors } from '@/theme';
 import { formatCount } from '@/utils/format';
-import { isVideo, ownerOf } from '@/utils/podcast';
+import { isVideo, ownerOf, ownerRoute } from '@/utils/podcast';
 import { sharePodcast } from '@/utils/share';
 import { MediaModeToggle, PlayerVideo } from '../components/PlayerVideo';
 import { QueueCarousel } from '../components/QueueCarousel';
@@ -101,7 +101,10 @@ export function AudioPlayerScreen({ navigation }: RootScreenProps<'AudioPlayer'>
 
   const podcast = nowPlaying?.kind === 'podcast' ? nowPlaying.podcast : null;
   const owner = podcast ? ownerOf(podcast) : null;
-  const ownerInfo = useBroadcaster(owner?._id ?? '');
+  // The owner's live profile (cached; also what the profile page uses) — for the Support link.
+  const ownerLink = podcast ? ownerRoute(podcast) : null;
+  const creatorProfile = useGetCreatorProfileQuery(ownerLink?.id ?? '', { skip: ownerLink?.kind !== 'creator' });
+  const stationProfile = useGetStationProfileQuery(undefined, { skip: ownerLink?.kind !== 'station' });
   const liked = useLibraryStore((s) => (podcast ? Boolean(s.liked[podcast._id]) : false));
   // Saved state comes from get-single (`isBookmark` for the signed-in user); the toggle is optimistic on it.
   const single = useGetClipQuery(podcast?._id ?? '', { skip: !podcast });
@@ -115,7 +118,7 @@ export function AudioPlayerScreen({ navigation }: RootScreenProps<'AudioPlayer'>
 
   if (!podcast) return <Screen className="bg-black">{null}</Screen>;
 
-  const donation = ownerInfo.data?.donationUrl;
+  const donation = (ownerLink?.kind === 'creator' ? creatorProfile.data : stationProfile.data)?.donationUrl;
   const atEnd = index >= queue.length - 1 && !hasMore;
   const itemSize = width - 32;
   const video = isVideo(podcast);
@@ -126,7 +129,12 @@ export function AudioPlayerScreen({ navigation }: RootScreenProps<'AudioPlayer'>
       {/* App bar: title + owner/category; tap opens the owner's profile */}
       <View className="h-14 flex-row items-center px-1.5">
         <IconButton icon={ChevronDown} size={26} onPress={() => navigation.goBack()} accessibilityLabel="Close player" />
-        <Touchable onPress={() => owner && navigation.navigate('StationDetail', { id: owner._id })} className="flex-1 px-1" accessibilityLabel={`${podcast.title}. Open ${owner?.name ?? 'profile'}`}>
+        <Touchable
+          onPress={() => ownerLink && navigation.navigate('BroadcasterProfile', { ...ownerLink, name: owner?.name, avatar: owner?.profile_image })}
+          disabled={!ownerLink}
+          className="flex-1 px-1"
+          accessibilityLabel={`${podcast.title}. Open ${owner?.name ?? 'profile'}`}
+        >
           <AppText variant="title" numberOfLines={1} className="text-[16px]">
             {podcast.title}
           </AppText>

@@ -1,7 +1,7 @@
 import type { GeoPoint, ID, PodcastMediaType, PodcastType } from './models';
 
 /** `fileCategory` values the presign route maps to S3 folders. */
-export type UploadFileCategory = 'podcast_audio' | 'podcast_video' | 'podcast_cover';
+export type UploadFileCategory = 'podcast_audio' | 'podcast_video' | 'podcast_cover' | 'profile_image';
 
 export interface PresignResult {
   uploadURL: string;

@@ -3,20 +3,24 @@
     "name": "Preach Radio",
     "slug": "preach-radio-mobile",
     "scheme": "preachradio",
-    "version": "1.0.0",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0B0B0E",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.preachradio.app",
+      "bundleIdentifier": "com.preachradio.podcast",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
         ],
         "NSPhotoLibraryUsageDescription": "Choose a profile photo or a cover for your messages.",
         "NSMicrophoneUsageDescription": "Record audio messages and go live."
+      },
+      "buildNumber": "9",
+      "config": {
+        "usesNonExemptEncryption": false
       }
     },
     "android": {
@@ -72,6 +76,29 @@
         }
       ],
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "OneSignalNotificationServiceExtension",
+                  "bundleIdentifier": "com.preachradio.podcast.OneSignalNotificationServiceExtension",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.preachradio.podcast.onesignal"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "97dfe999-c594-4b0e-8c14-77629f7c4992"
+      }
+    },
+    "owner": "devsmanik"
   }
 }
