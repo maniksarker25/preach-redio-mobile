@@ -8,6 +8,7 @@ import { episodesApi } from './api/episodesApi';
 import { reelsApi } from './api/reelsApi';
 import { store } from './index';
 import { useLibraryStore } from './libraryStore';
+import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
 
 export type NowPlaying = { kind: 'podcast'; podcast: Podcast } | { kind: 'live'; broadcaster: Broadcaster };
 
@@ -29,7 +30,11 @@ interface PlayerState {
   /** Listener chose "Audio" for video episodes: hide the picture, keep the sound. Sticky for the session. */
   audioOnly: boolean;
 
-  playPodcast: (podcast: Podcast, queue?: Podcast[]) => void;
+  /**
+   * Play a podcast. `orderedQueue` (a playlist or a series) plays in that order; without it, what
+   * follows is chosen by the server: the series' next episode, else random from the same category.
+   */
+  playPodcast: (podcast: Podcast, orderedQueue?: Podcast[]) => void;
   playAt: (index: number) => void;
   playLive: (broadcaster: Broadcaster) => void;
   toggle: () => void;
@@ -46,6 +51,9 @@ interface PlayerState {
 }
 
 const engine = createPodcastEngine();
+const MEDIA_FOCUS_ID = 'podcast-player';
+/** Ids sent as `exclude` to up-next (recent plays + the queue). */
+const MAX_EXCLUDE = 100;
 
 /** The shared video player for `<VideoView>` on the player screen (video episodes only). */
 export const podcastVideoPlayer = engine.video.player;
@@ -70,7 +78,8 @@ const recordView = (id: string) => {
 
 export const usePlayerStore = create<PlayerState>()((set, get) => {
   let lastSaved = 0;
-  let feedPage = 0;
+  /** Played this session (most recent last): never offered again by up-next. */
+  const playedIds: string[] = [];
 
   engine.onProgress((position) => {
     set({ position });
@@ -80,8 +89,17 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       useLibraryStore.getState().saveProgress(np.podcast._id, position);
     }
   });
+  // One sound at a time (services/playback/mediaFocus): starting here pauses a clip, a preview or
+  // the recorder; anything else starting pauses us.
+  const yieldFocus = () => {
+    engine.pause();
+    set({ isPlaying: false });
+  };
+  const takeFocus = () => claimMediaFocus(MEDIA_FOCUS_ID, yieldFocus);
+
   // Lock screen / headphones / a phone call paused or resumed playback.
   engine.onPlayingChange((playing) => {
+    if (playing) takeFocus();
     if (get().nowPlaying?.kind === 'podcast' && get().isPlaying !== playing) set({ isPlaying: playing });
   });
   engine.onDuration((duration) => {
@@ -94,31 +112,25 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
     get().next(); // autoplay the next podcast
   });
 
-  /** Append the next feed page, skipping clips and anything already queued. */
+  /**
+   * Extend the queue with what comes after its last item (`/podcast/up-next`): the series' next
+   * episodes, else random episodes from the same category. Never repeats this session's plays.
+   */
   const loadMore = async () => {
-    const { loadingMore, hasMore } = get();
-    if (loadingMore || !hasMore) return;
+    const { loadingMore, hasMore, queue } = get();
+    const seed = queue[queue.length - 1];
+    if (loadingMore || !hasMore || !seed) return;
     set({ loadingMore: true });
     try {
-      // Keep paging until something new turns up or the feed runs out.
-      for (let tries = 0; tries < 5; tries++) {
-        feedPage += 1;
-        const request = store.dispatch(episodesApi.endpoints.getEpisodePage.initiate({ sort: 'newest', page: feedPage }));
-        const page = await request.unwrap().finally(() => request.unsubscribe());
-        const queued = new Set(get().queue.map((p) => p._id));
-        const fresh = page.result.filter((p) => !isClip(p) && !queued.has(p._id));
-        const exhausted = feedPage >= page.meta.totalPage;
-        if (fresh.length) {
-          set((s) => ({ queue: [...s.queue, ...fresh], hasMore: !exhausted }));
-          break;
-        }
-        if (exhausted) {
-          set({ hasMore: false });
-          break;
-        }
-      }
+      const queued = new Set(queue.map((p) => p._id));
+      const exclude = [...new Set([...playedIds, ...queued])].slice(-MAX_EXCLUDE);
+      const request = store.dispatch(episodesApi.endpoints.getUpNext.initiate({ id: seed._id, exclude }));
+      const { result } = await request.unwrap().finally(() => request.unsubscribe());
+      const fresh = result.filter((p) => !isClip(p) && !queued.has(p._id));
+      if (fresh.length) set((s) => ({ queue: [...s.queue, ...fresh] }));
+      else set({ hasMore: false });
     } catch {
-      feedPage = Math.max(0, feedPage - 1); // retry this page next time
+      // Network / unknown podcast (mock content): try again on the next track change.
     } finally {
       set({ loadingMore: false });
     }
@@ -145,9 +157,14 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       meta: { title: podcast.title, artist: ownerName(podcast), artworkUrl: podcast.coverImage ?? undefined },
     });
     engine.setRate(get().rate);
+    takeFocus();
     engine.play();
     useLibraryStore.getState().recordPlay(podcast._id);
     if (countView) recordView(podcast._id);
+    const seen = playedIds.indexOf(podcast._id);
+    if (seen >= 0) playedIds.splice(seen, 1);
+    playedIds.push(podcast._id);
+    if (playedIds.length > MAX_EXCLUDE) playedIds.shift();
     set({ nowPlaying: { kind: 'podcast', podcast }, index, duration, position: from, isPlaying: true });
     maybeLoadMore();
   };
@@ -164,16 +181,17 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
     hasMore: true,
     audioOnly: false,
 
-    playPodcast: (podcast, queue) => {
+    playPodcast: (podcast, orderedQueue) => {
       const current = get().nowPlaying;
       if (current?.kind === 'podcast' && current.podcast._id === podcast._id) {
         if (!get().isPlaying) get().toggle();
         return;
       }
-      const list = (queue?.length ? queue : [podcast]).filter((p) => !isClip(p));
+      // Ordered (playlist / series): that list, then up-next continues after its last item.
+      // Otherwise: just this podcast; up-next fills the rest right away (random, same category).
+      const list = (orderedQueue?.length ? orderedQueue : [podcast]).filter((p) => !isClip(p));
       const found = list.findIndex((p) => p._id === podcast._id);
       const nextQueue = found >= 0 ? list : [podcast, ...list];
-      feedPage = 0;
       set({ queue: nextQueue, hasMore: true });
       startAt(found >= 0 ? found : 0);
     },
@@ -189,17 +207,24 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       }
       const elapsed = broadcaster.live ? (Date.now() - new Date(broadcaster.live.session_started_at).getTime()) / 1000 : 0;
       engine.load({ durationSec: 0, isLive: true, startAt: elapsed });
+      takeFocus();
       engine.play();
       set({ nowPlaying: { kind: 'live', broadcaster }, queue: [], index: -1, duration: 0, position: elapsed, isPlaying: true });
     },
     toggle: () => {
       if (!get().nowPlaying) return;
-      if (get().isPlaying) engine.pause();
-      else engine.play();
+      if (get().isPlaying) {
+        engine.pause();
+        releaseMediaFocus(MEDIA_FOCUS_ID);
+      } else {
+        takeFocus();
+        engine.play();
+      }
       set((s) => ({ isPlaying: !s.isPlaying }));
     },
     pause: () => {
       engine.pause();
+      releaseMediaFocus(MEDIA_FOCUS_ID);
       set({ isPlaying: false });
     },
     seek: (seconds) => engine.seek(seconds),
@@ -230,7 +255,10 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       startAt(index, false);
     },
     stop: () => {
-      engine.pause();
+      // Unload (not just pause) so lock-screen / notification controls can't bring it back.
+      if (engine.unload) engine.unload();
+      else engine.pause();
+      releaseMediaFocus(MEDIA_FOCUS_ID);
       set({ nowPlaying: null, isPlaying: false, position: 0, duration: 0, queue: [], index: -1 });
     },
   };

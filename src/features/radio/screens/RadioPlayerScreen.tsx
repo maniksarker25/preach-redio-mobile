@@ -120,7 +120,14 @@ export function RadioPlayerScreen({ navigation }: RootScreenProps<'RadioPlayer'>
           </View>
 
           {b.donationUrl ? (
-            <Button label={`Support ${b.kind === 'station' ? 'the station' : b.name.split(' ')[0]}`} icon={HandHeart} variant="outline" onPress={() => void Linking.openURL(b.donationUrl!)} className="mt-8" fullWidth />
+            <Button
+              label={`Support ${b.kind === 'station' ? 'the station' : b.name.split(' ')[0]}`}
+              icon={HandHeart}
+              variant="outline"
+              onPress={() => void Linking.openURL(b.donationUrl!)}
+              className="mt-8"
+              fullWidth
+            />
           ) : null}
         </View>
       </View>

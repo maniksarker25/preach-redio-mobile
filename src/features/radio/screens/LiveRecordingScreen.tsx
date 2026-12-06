@@ -8,9 +8,11 @@ import { AppText } from '@/components/common/AppText';
 import { EmptyState } from '@/components/common/States';
 import { ScreenHeader } from '@/components/layouts/ScreenHeader';
 import { Screen } from '@/components/layouts/Screen';
-import { usePlayerStore } from '@/store/playerStore';
+import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
 import { colors, GUTTER } from '@/theme';
 import { formatLength, timeAgo } from '@/utils/format';
+
+const FOCUS_ID = 'live-recording';
 
 /**
  * Plays a past live's recording (native controls: play/pause, seek, full screen).
@@ -19,14 +21,21 @@ import { formatLength, timeAgo } from '@/utils/format';
 export function LiveRecordingScreen({ route }: RootScreenProps<'LiveRecording'>) {
   const { url, title, ownerName, startedAt, durationSec } = route.params;
   const { width } = useWindowDimensions();
-  const player = useVideoPlayer(url, (p) => {
-    p.play();
-  });
+  const player = useVideoPlayer(url);
   const { status } = useEvent(player, 'statusChange', { status: player.status });
 
+  // One sound at a time: starting (or resuming from the native controls) pauses the podcast player
+  // and anything else; if something else starts, this pauses.
   useEffect(() => {
-    usePlayerStore.getState().pause();
-  }, []);
+    const claim = () => claimMediaFocus(FOCUS_ID, () => player.pause());
+    const sub = player.addListener('playingChange', ({ isPlaying }) => isPlaying && claim());
+    claim();
+    player.play();
+    return () => {
+      sub.remove();
+      releaseMediaFocus(FOCUS_ID);
+    };
+  }, [player]);
 
   const height = (width * 9) / 16;
   const meta = [ownerName, startedAt ? timeAgo(startedAt) : null, durationSec ? formatLength(durationSec) : null].filter(Boolean).join(' · ');

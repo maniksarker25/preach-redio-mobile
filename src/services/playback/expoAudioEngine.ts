@@ -128,6 +128,19 @@ export const createExpoAudioEngine = (): PlaybackEngine => {
       timer.setRate(rate);
       player?.setPlaybackRate(rate);
     },
+    unload() {
+      timer.pause();
+      pendingSeek = null;
+      lastPlaying = false;
+      player?.pause();
+      if (LOCK_SCREEN_SUPPORTED) {
+        try {
+          player?.clearLockScreenControls();
+        } catch {
+          /* not active */
+        }
+      }
+    },
     release() {
       timer.release();
       player?.remove();

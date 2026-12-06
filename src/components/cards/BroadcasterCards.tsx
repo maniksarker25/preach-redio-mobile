@@ -32,7 +32,7 @@ export const StationRow = memo(function StationRow({ broadcaster: b, onPress, on
           {b.name}
         </AppText>
         <AppText variant="caption" tone="muted" numberOfLines={1} className="mt-0.5">
-          {b.isLive && b.live ? b.live.name : [b.address, `${b.podcastCount} podcasts`].filter(Boolean).join(' · ')}
+          {b.isLive && b.live ? b.live.name : [b.address, b.podcastCount ? `${b.podcastCount} podcasts` : null].filter(Boolean).join(' · ')}
         </AppText>
         <View className="mt-1 flex-row items-center gap-1">
           <Headphones size={12} color={colors.text.faint} />

@@ -16,7 +16,6 @@ import { flattenFavorites, useGetFavoritesInfiniteQuery, useToggleFavoriteMutati
 import { colors, GUTTER } from '@/theme';
 import type { Podcast } from '@/types/models';
 import { formatCount, timeAgo } from '@/utils/format';
-import { isClip } from '@/utils/podcast';
 
 const entryKey = (e: FavoriteEntry) => e.podcast._id;
 const Gap = () => <View className="h-4" />;
@@ -28,7 +27,6 @@ const Gap = () => <View className="h-4" />;
 export function FavoriteScreen({ navigation }: TabScreenProps<'Favorite'>) {
   const favorites = useGetFavoritesInfiniteQuery();
   const items = useMemo(() => flattenFavorites(favorites.data?.pages), [favorites.data?.pages]);
-  const episodes = useMemo(() => items.map((e) => e.podcast).filter((p) => !isClip(p)), [items]);
   const [toggleFavorite] = useToggleFavoriteMutation();
   const { play } = useMediaActions();
   const { width } = useWindowDimensions();
@@ -81,7 +79,7 @@ export function FavoriteScreen({ navigation }: TabScreenProps<'Favorite'>) {
               podcast={item.podcast}
               meta={`${formatCount(item.podcast.totalView)} views · Saved ${timeAgo(item.savedAt)}`}
               thumbWidth={thumbWidth}
-              onPress={(p) => play(p, episodes)}
+              onPress={(p) => play(p)}
               trailing={
                 <Touchable haptic onPress={() => remove(item.podcast)} className="h-9 w-9 items-center justify-center" accessibilityLabel={`Remove ${item.podcast.title} from favorites`}>
                   <Heart size={20} color={colors.live} fill={colors.live} />

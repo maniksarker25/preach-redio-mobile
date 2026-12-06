@@ -32,6 +32,14 @@ export const reelsApi = baseApi.injectEndpoints({
 
     // Any podcast (clip or episode): reels, the player, podcast detail and push taps all read it.
     // Legacy rows without `type`: ≤ 2 min is a clip.
+    /** Home "Praise Clips": a random 10 from the 100 newest clips, different on every load. */
+    getRandomClips: build.query<Podcast[], void>({
+      query: () => ({ url: endpoints.podcast.all, params: { type: 'clip', sort: 'random', from: 'newest', pool: 100, limit: CLIPS_PAGE_SIZE } }),
+      transformResponse: (res: Paginated<Podcast>) => res.result.map(normalizeClip),
+      providesTags: [{ type: 'Clip', id: 'random' }],
+      keepUnusedDataFor: 30,
+    }),
+
     getClip: build.query<Podcast, string>({
       query: (id) => endpoints.podcast.single(id),
       transformResponse: fromPopulatedPodcast,
@@ -74,7 +82,7 @@ export const reelsApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetClipsInfiniteQuery, useGetClipQuery, useToggleClipLikeMutation, useToggleClipBookmarkMutation, useRecordClipViewMutation } = reelsApi;
+export const { useGetClipsInfiniteQuery, useGetRandomClipsQuery, useGetClipQuery, useToggleClipLikeMutation, useToggleClipBookmarkMutation, useRecordClipViewMutation } = reelsApi;
 
 /** All loaded pages of a podcast feed as one de-duplicated list (pages can shift when new items are published). */
 export const flattenPodcastPages = (pages: Paginated<Podcast>[] | undefined): Podcast[] => {

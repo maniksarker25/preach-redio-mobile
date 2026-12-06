@@ -61,6 +61,12 @@ export const createExpoVideoEngine = (): VideoPlaybackEngine => {
     setRate(rate) {
       player.playbackRate = rate;
     },
+    unload() {
+      pendingSeek = null;
+      player.pause();
+      // An empty source also removes the "now playing" notification / lock-screen entry.
+      player.replace(null, true);
+    },
     release() {
       player.release();
       progress.clear();

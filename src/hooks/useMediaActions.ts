@@ -14,13 +14,20 @@ export const useMediaActions = () => {
   const playPodcast = usePlayerStore((s) => s.playPodcast);
   const playLive = usePlayerStore((s) => s.playLive);
 
+  /**
+   * Clips → reels viewer; podcasts → the player. Pass `orderedQueue` only for a playlist or a series
+   * (plays in that order). Everywhere else, what follows is random from the same category (up-next).
+   */
   const play = useCallback(
-    (podcast: Podcast, queue?: Podcast[]) => {
+    (podcast: Podcast, orderedQueue?: Podcast[]) => {
       if (isClip(podcast)) {
         navigation.navigate('ReelsViewer', { startId: podcast._id });
         return;
       }
-      playPodcast(podcast, queue?.filter((p) => !isClip(p)));
+      playPodcast(
+        podcast,
+        orderedQueue?.filter((p) => !isClip(p)),
+      );
       navigation.navigate('AudioPlayer');
     },
     [navigation, playPodcast],

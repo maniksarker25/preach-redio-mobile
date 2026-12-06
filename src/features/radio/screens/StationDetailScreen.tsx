@@ -145,9 +145,7 @@ export function StationDetailScreen({ route }: RootScreenProps<'StationDetail'>)
                 </View>
               ) : null}
 
-              {b.donationUrl ? (
-                <Button label="Give" icon={HandHeart} variant="outline" onPress={() => void Linking.openURL(b.donationUrl!)} className="mt-4" fullWidth />
-              ) : null}
+              {b.donationUrl ? <Button label="Give" icon={HandHeart} variant="outline" onPress={() => void Linking.openURL(b.donationUrl!)} className="mt-4" fullWidth /> : null}
             </>
           )}
 
@@ -160,7 +158,7 @@ export function StationDetailScreen({ route }: RootScreenProps<'StationDetail'>)
           episodes.isLoading ? (
             <ListSkeleton rows={4} />
           ) : episodes.data?.length ? (
-            episodes.data.map((p) => <EpisodeRow key={p._id} podcast={p} hideOwner onPress={openDetail} onPlay={(x) => play(x, episodes.data)} />)
+            episodes.data.map((p) => <EpisodeRow key={p._id} podcast={p} hideOwner onPress={openDetail} onPlay={(x) => play(x)} />)
           ) : (
             <EmptyState icon={Headphones} title="No messages yet" />
           )
@@ -168,7 +166,7 @@ export function StationDetailScreen({ route }: RootScreenProps<'StationDetail'>)
           clips.data?.length ? (
             <View className="flex-row flex-wrap gap-3" style={{ paddingHorizontal: GUTTER }}>
               {clips.data.map((c) => (
-                <ReelCard key={c._id} podcast={c} width={(width - GUTTER * 2 - 24) / 3} onPress={(x) => play(x, clips.data)} />
+                <ReelCard key={c._id} podcast={c} width={(width - GUTTER * 2 - 24) / 3} onPress={(x) => play(x)} />
               ))}
             </View>
           ) : (

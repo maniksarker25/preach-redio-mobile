@@ -195,7 +195,7 @@ export function BroadcasterProfileScreen({ route, navigation }: RootScreenProps<
           ) : episodesQuery.isError && !episodes.length ? (
             <ErrorState onRetry={() => void episodesQuery.refetch()} />
           ) : episodes.length ? (
-            episodes.map((e) => <EpisodeRow key={e._id} podcast={e} hideOwner onPress={openDetail} onPlay={(x) => play(x, episodes)} />)
+            episodes.map((e) => <EpisodeRow key={e._id} podcast={e} hideOwner onPress={openDetail} onPlay={(x) => play(x)} />)
           ) : (
             <EmptyState icon={Headphones} title="No messages yet" />
           )

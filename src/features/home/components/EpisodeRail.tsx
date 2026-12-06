@@ -16,7 +16,7 @@ interface EpisodeRailProps {
   isError: boolean;
   onRetry: () => void;
   onSeeAll: () => void;
-  onPress: (p: Podcast, rail: Podcast[]) => void;
+  onPress: (p: Podcast) => void;
 }
 
 const podcastKey = (p: Podcast) => p._id;
@@ -51,7 +51,7 @@ export const EpisodeRail = memo(function EpisodeRail({ title, items, isLoading, 
           </AppText>
         </Touchable>
       ) : (
-        <Rail data={items} keyExtractor={podcastKey} gap={8} renderItem={({ item }) => <MusicCard podcast={item} onPress={(p) => onPress(p, items)} />} />
+        <Rail data={items} keyExtractor={podcastKey} gap={8} renderItem={({ item }) => <MusicCard podcast={item} onPress={onPress} />} />
       )}
     </View>
   );

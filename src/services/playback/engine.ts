@@ -28,6 +28,11 @@ export interface PlaybackEngine {
   onPlayingChange(listener: (playing: boolean) => void): () => void;
   /** The real media duration once known (the API value can be missing or rounded). */
   onDuration(listener: (durationSec: number) => void): () => void;
+  /**
+   * Stop and let go of the current media (lock-screen / notification controls too), so nothing
+   * outside the app can resume it. Used when another engine takes over.
+   */
+  unload?(): void;
 }
 
 const TICK_MS = 500;

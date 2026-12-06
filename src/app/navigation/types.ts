@@ -34,7 +34,7 @@ export type RootStackParamList = {
   PodcastList: { title: string; subtitle?: string; query: PodcastQuery };
   Album: { id: string };
   Albums: undefined;
-  Category: { id: string };
+  Category: { id: string; name?: string };
   Comments: { podcastId: string };
   /** Live comment threads (Preach Clips). */
   ClipComments: { podcastId: string };

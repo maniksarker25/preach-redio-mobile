@@ -3,7 +3,7 @@ import type { Paginated } from '@/types/api';
 import type { CreatePodcastBody } from '@/types/upload';
 import { repositories, type HomeFeed, type PodcastDetail, type PodcastQuery } from '@/services/repositories';
 import type { Broadcaster } from '@/types/broadcaster';
-import type { Album, AlbumDetail, Category, Comment, Podcast, PodcastType, StreamRoom, SubCategory } from '@/types/models';
+import type { Album, AlbumDetail, Comment, Podcast, PodcastType, StreamRoom, SubCategory } from '@/types/models';
 import { baseApi, type ApiErrorShape } from './baseApi';
 
 /**
@@ -48,10 +48,6 @@ export const contentApi = baseApi.injectEndpoints({
     getRelatedPodcasts: build.query<Podcast[], string>({
       queryFn: (id) => fromRepo(() => podcasts.related(id)),
     }),
-    search: build.query<{ podcasts: Podcast[]; broadcasters: Broadcaster[]; albums: Album[] }, string>({
-      queryFn: (term) => fromRepo(() => podcasts.search(term)),
-      keepUnusedDataFor: 30,
-    }),
     /* ------------------------------------------- creator (live backend) */
     getMyPodcasts: build.query<Podcast[], PodcastType | undefined>({
       query: (type) => ({ url: endpoints.podcast.myPodcasts, params: { ...(type ? { type } : {}), limit: 100, sort: '-createdAt' } }),
@@ -69,15 +65,7 @@ export const contentApi = baseApi.injectEndpoints({
     }),
 
     /* --------------------------------------------------------- catalog */
-    getCategories: build.query<Category[], void>({
-      queryFn: () => fromRepo(catalog.categories),
-      providesTags: ['Category'],
-      keepUnusedDataFor: 600,
-    }),
-    getCategory: build.query<Category, string>({
-      queryFn: (id) => fromRepo(() => catalog.category(id)),
-      providesTags: (_r, _e, id) => [{ type: 'Category', id }],
-    }),
+    // Categories, search and Top Favorites are live: see `discoverApi.ts`.
     getSubCategories: build.query<SubCategory[], string | undefined>({
       queryFn: (categoryId) => fromRepo(() => catalog.subCategories(categoryId)),
       keepUnusedDataFor: 600,
@@ -130,12 +118,9 @@ export const {
   useGetPodcastQuery,
   useGetPodcastsByIdsQuery,
   useGetRelatedPodcastsQuery,
-  useSearchQuery,
   useGetMyPodcastsQuery,
   useCreatePodcastMutation,
   useDeletePodcastMutation,
-  useGetCategoriesQuery,
-  useGetCategoryQuery,
   useGetSubCategoriesQuery,
   useGetAlbumsQuery,
   useGetAlbumQuery,

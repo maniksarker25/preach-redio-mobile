@@ -77,7 +77,7 @@ export const CreatorResult = memo(function CreatorResult({ creator, query, onPre
           <View className="flex-row items-center gap-1">
             <Headphones size={11} color={colors.text.muted} />
             <AppText variant="caption" tone="muted">
-              {formatCount(creator.totalViews)} plays · {creator.podcastCount} podcasts
+              {formatCount(creator.totalViews)} plays{creator.podcastCount ? ` · ${creator.podcastCount} podcasts` : ''}
             </AppText>
           </View>
         </View>

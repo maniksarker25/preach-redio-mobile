@@ -49,7 +49,7 @@ function EpisodeFeedList({ title, sort }: { title: string; sort: EpisodeSort }) 
         <PodcastGrid
           data={episodes}
           bottom={bottom}
-          onPress={(p) => play(p, episodes)}
+          onPress={(p) => play(p)}
           onEndReached={loadMore}
           footer={
             isFetchingNextPage ? (
@@ -78,7 +78,7 @@ function EpisodeList({ title, query }: RootScreenProps<'PodcastList'>['route']['
       ) : list.isError ? (
         <ErrorState onRetry={() => void list.refetch()} />
       ) : (
-        <PodcastGrid data={list.data} bottom={bottom} onPress={(p) => play(p, list.data)} empty={<EmptyState icon={Headphones} title="Nothing here yet" />} />
+        <PodcastGrid data={list.data} bottom={bottom} onPress={(p) => play(p)} empty={<EmptyState icon={Headphones} title="Nothing here yet" />} />
       )}
     </Screen>
   );

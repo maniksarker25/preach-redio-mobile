@@ -16,6 +16,7 @@ import { ProgressLine } from '@/components/media/Seekbar';
 import { usePlayerStore } from '@/store/playerStore';
 import { colors, GUTTER, shadow } from '@/theme';
 import { formatClock } from '@/utils/format';
+import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
 
 type Phase = 'idle' | 'recording' | 'paused' | 'done';
 type Permission = 'unknown' | 'granted' | 'denied';
@@ -37,16 +38,23 @@ const WaveBar = ({ level, active }: { level: number; active: boolean }) => {
   return <Animated.View style={[{ width: 3, borderRadius: 2, backgroundColor: active ? colors.brand[400] : colors.ink[500] }, style]} />;
 };
 
+const RECORDER_FOCUS = 'recorder';
+const PREVIEW_FOCUS = 'recording-preview';
+
 /** Plays back the finished take before it's published. */
 function TakePreview({ uri }: { uri: string }) {
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
   const duration = status.duration || 0;
 
+  useEffect(() => () => releaseMediaFocus(PREVIEW_FOCUS), []);
   const toggle = () => {
-    if (status.playing) player.pause();
-    else {
+    if (status.playing) {
+      player.pause();
+      releaseMediaFocus(PREVIEW_FOCUS);
+    } else {
       if (duration && status.currentTime >= duration - 0.25) void player.seekTo(0);
+      claimMediaFocus(PREVIEW_FOCUS, () => player.pause());
       player.play();
     }
   };
@@ -90,6 +98,7 @@ export function RecordAudioScreen({ navigation }: RootScreenProps<'RecordAudio'>
     pausePlayer();
     void requestRecordingPermissionsAsync().then(({ granted }) => setPermission(granted ? 'granted' : 'denied'));
     return () => {
+      releaseMediaFocus(RECORDER_FOCUS);
       void setAudioModeAsync({ allowsRecording: false });
     };
   }, [pausePlayer]);
@@ -130,9 +139,23 @@ export function RecordAudioScreen({ navigation }: RootScreenProps<'RecordAudio'>
     return () => clearTimeout(t);
   }, [state.durationMillis, state.isRecording, stop]);
 
+  /** Nothing may play into the microphone: recording takes the media focus; if something else starts, the take pauses. */
+  const claimForRecording = () =>
+    claimMediaFocus(RECORDER_FOCUS, () => {
+      try {
+        if (recorder.isRecording) {
+          recorder.pause();
+          setPhase('paused');
+        }
+      } catch {
+        /* already stopped */
+      }
+    });
+
   const start = async () => {
     setBusy(true);
     try {
+      claimForRecording();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
@@ -151,6 +174,7 @@ export function RecordAudioScreen({ navigation }: RootScreenProps<'RecordAudio'>
       recorder.pause();
       setPhase('paused');
     } else if (phase === 'paused') {
+      claimForRecording();
       recorder.record();
       setPhase('recording');
     }

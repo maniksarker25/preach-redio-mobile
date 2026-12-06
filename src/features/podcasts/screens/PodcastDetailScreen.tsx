@@ -108,7 +108,7 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
   const commentCount = p.totalComments ?? comments.data?.pages[0]?.meta.total ?? 0;
   const openComments = () => navigation.navigate('ClipComments', { podcastId: id });
 
-  const onPrimary = () => (current ? toggle() : play(p, [p, ...(related.data ?? [])]));
+  const onPrimary = () => (current ? toggle() : play(p));
   const primaryLabel = current ? (playing ? 'Pause' : 'Resume') : video ? 'Watch now' : resume ? `Resume · ${formatLength(seconds - saved)} left` : 'Play';
 
   return (
@@ -246,7 +246,7 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
               More like this
             </AppText>
             {related.data.map((r) => (
-              <EpisodeRow key={r._id} podcast={r} onPress={openDetail} onPlay={(x) => play(x, related.data)} />
+              <EpisodeRow key={r._id} podcast={r} onPress={openDetail} onPlay={(x) => play(x)} />
             ))}
           </View>
         ) : null}

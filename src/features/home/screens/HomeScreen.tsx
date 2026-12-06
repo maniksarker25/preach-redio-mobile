@@ -11,10 +11,12 @@ import { Screen } from '@/components/layouts/Screen';
 import { useBroadcasters, useHomeFeed, usePreviousLives } from '@/hooks/queries';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useMediaActions } from '@/hooks/useMediaActions';
-import { useGetEpisodeFeedInfiniteQuery } from '@/store/api/episodesApi';
-import { useGetClipsInfiniteQuery } from '@/store/api/reelsApi';
+import { useGetCategoryListQuery, useGetTopFavoritesQuery } from '@/store/api/discoverApi';
+import { useGetHomeRailQuery } from '@/store/api/episodesApi';
+import { useGetRandomClipsQuery } from '@/store/api/reelsApi';
 import { colors, GUTTER } from '@/theme';
-import type { Podcast } from '@/types/models';
+import type { Broadcaster } from '@/types/broadcaster';
+import type { Category, Podcast } from '@/types/models';
 import { ownerName } from '@/utils/podcast';
 import { BannerPager, type BannerItem } from '../components/BannerPager';
 import { EpisodeRail } from '../components/EpisodeRail';
@@ -26,6 +28,8 @@ import { TopFavorites } from '../components/TopFavorites';
 
 const podcastKey = (p: Podcast) => p._id;
 const EMPTY: Podcast[] = [];
+const EMPTY_CATEGORIES: Category[] = [];
+const EMPTY_HOSTS: Broadcaster[] = [];
 
 /** A hero slide plus what it opens. */
 type HeroSlide = HeroItem & { podcast?: Podcast; albumId?: string; url?: string };
@@ -39,19 +43,28 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const { width: screen } = useWindowDimensions();
   const bottom = useBottomSpace();
   const feed = useHomeFeed();
+  // Mock: only used for the (still mock) Recent Live Streams covers.
   const hosts = useBroadcasters();
+  // Live: category pills and Top Favorites (the station + approved creators, live first).
+  const categoryList = useGetCategoryListQuery();
+  const topFavorites = useGetTopFavoritesQuery();
+  const categories = categoryList.data ?? EMPTY_CATEGORIES;
+  const favorites = topFavorites.data ?? EMPTY_HOSTS;
   const records = usePreviousLives();
   const { play } = useMediaActions();
   const data = feed.data;
   // Live: Just In, Faith Hits and Praise Clips (first page of each feed). The rest of home is still mock.
-  const justIn = useGetEpisodeFeedInfiniteQuery('newest');
-  const faithHits = useGetEpisodeFeedInfiniteQuery('popular');
-  const justInItems = justIn.data?.pages[0]?.result ?? EMPTY;
-  const faithHitsItems = faithHits.data?.pages[0]?.result ?? EMPTY;
-  const clipFeed = useGetClipsInfiniteQuery();
-  const clips = clipFeed.data?.pages[0]?.result ?? [];
+  // Live rails, a new random pick on every visit / pull-to-refresh: Just In (from the 30 newest),
+  // Faith Hits (from the 30 most viewed), Praise Clips (from the 100 newest clips).
+  const fresh = { refetchOnMountOrArgChange: true } as const;
+  const justIn = useGetHomeRailQuery('newest', fresh);
+  const faithHits = useGetHomeRailQuery('popular', fresh);
+  const justInItems = justIn.data ?? EMPTY;
+  const faithHitsItems = faithHits.data ?? EMPTY;
+  const clipFeed = useGetRandomClipsQuery(undefined, fresh);
+  const clips = clipFeed.data ?? EMPTY;
   // A pull-to-refresh, not the first load (that shows skeletons).
-  const isRefreshing = (q: typeof justIn) => q.isFetching && !q.isLoading && !q.isFetchingNextPage;
+  const isRefreshing = (q: typeof justIn) => q.isFetching && !q.isLoading;
   const refreshingLive = isRefreshing(justIn) || isRefreshing(faithHits);
 
   /** Hero slides come from the admin banners; each links to a podcast or a series. */
@@ -97,11 +110,13 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const onRefresh = useCallback(() => {
     void feed.refetch();
     void hosts.refetch();
+    void categoryList.refetch();
+    void topFavorites.refetch();
     void records.refetch();
     void clipFeed.refetch();
     void justIn.refetch();
     void faithHits.refetch();
-  }, [feed, hosts, records, clipFeed, justIn, faithHits]);
+  }, [feed, hosts, categoryList, topFavorites, records, clipFeed, justIn, faithHits]);
 
   return (
     <Screen>
@@ -131,21 +146,21 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               </View>
             ) : null}
 
-            {data.categories.length ? (
+            {categories.length ? (
               <View className="mt-5">
                 <Rail
-                  data={data.categories}
+                  data={categories}
                   keyExtractor={(c) => c._id}
                   gap={8}
-                  renderItem={({ item }) => <CategoryPill category={item} onPress={(c) => navigation.navigate('Category', { id: c._id })} />}
+                  renderItem={({ item }) => <CategoryPill category={item} onPress={(c) => navigation.navigate('Category', { id: c._id, name: c.name })} />}
                 />
               </View>
             ) : null}
 
-            {hosts.data?.length ? (
+            {favorites.length ? (
               <View className="mt-6">
                 <SectionHeader title="Top Favorites" onAction={() => navigation.navigate('Stations')} />
-                <TopFavorites hosts={hosts.data} />
+                <TopFavorites hosts={favorites} />
               </View>
             ) : null}
 
@@ -163,7 +178,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               isError={justIn.isError}
               onRetry={() => void justIn.refetch()}
               onSeeAll={() => navigation.navigate('PodcastList', { title: 'Just In', query: { type: 'episode', sort: 'newest' } })}
-              onPress={play}
+              onPress={(p) => play(p)}
             />
 
             <EpisodeRail
@@ -173,7 +188,7 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
               isError={faithHits.isError}
               onRetry={() => void faithHits.refetch()}
               onSeeAll={() => navigation.navigate('PodcastList', { title: 'Faith Hits', query: { type: 'episode', sort: 'popular' } })}
-              onPress={play}
+              onPress={(p) => play(p)}
             />
 
             {clips.length ? (

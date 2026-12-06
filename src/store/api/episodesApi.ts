@@ -9,6 +9,8 @@ export type EpisodeSort = 'newest' | 'popular';
 
 /** Episodes per page. The home rails show the first page; "See all" and the player queue page on from there. */
 export const EPISODES_PAGE_SIZE = 10;
+/** Home rails pick from this many newest / most viewed. */
+const HOME_POOL = 30;
 
 const episodeParams = (sort: EpisodeSort, page: number) => ({
   type: 'episode',
@@ -48,6 +50,27 @@ export const episodesApi = baseApi.injectEndpoints({
       providesTags: [{ type: 'Episode', id: 'related' }],
     }),
 
+    /**
+     * Home rails, different on every load: a random 10 from the 30 newest (Just In) or the 30 most
+     * viewed (Faith Hits). "See all" keeps the full sorted list (`getEpisodeFeed`).
+     */
+    getHomeRail: build.query<Podcast[], EpisodeSort>({
+      query: (sort) => ({ url: endpoints.podcast.all, params: { type: 'episode', sort: 'random', from: sort, pool: HOME_POOL, limit: EPISODES_PAGE_SIZE } }),
+      transformResponse: (res: Paginated<Podcast>) => normalizePage(res).result,
+      providesTags: (_r, _e, sort) => [{ type: 'Episode', id: `rail:${sort}` }],
+      keepUnusedDataFor: 30,
+    }),
+
+    /**
+     * What plays next after `id`: the series' next episodes (in order) if it belongs to one, else random
+     * episodes from the same category. `exclude` = already played / queued (never repeated).
+     */
+    getUpNext: build.query<{ mode: 'series' | 'random'; result: Podcast[] }, { id: string; exclude: string[] }>({
+      query: ({ id, exclude }) => ({ url: endpoints.podcast.upNext(id), params: { limit: EPISODES_PAGE_SIZE, ...(exclude.length ? { exclude: exclude.join(',') } : {}) } }),
+      transformResponse: (res: { mode: 'series' | 'random'; result: Podcast[] }) => ({ mode: res.mode, result: (res.result ?? []).map((p) => normalizePodcast(p, 'episode')) }),
+      keepUnusedDataFor: 0,
+    }),
+
     getEpisodePage: build.query<Paginated<Podcast>, { sort: EpisodeSort; page: number }>({
       query: ({ sort, page }) => ({ url: endpoints.podcast.all, params: episodeParams(sort, page) }),
       transformResponse: normalizePage,
@@ -56,4 +79,4 @@ export const episodesApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useGetEpisodeFeedInfiniteQuery, useGetRelatedEpisodesQuery } = episodesApi;
+export const { useGetEpisodeFeedInfiniteQuery, useGetRelatedEpisodesQuery, useGetHomeRailQuery } = episodesApi;

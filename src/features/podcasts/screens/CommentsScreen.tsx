@@ -89,7 +89,9 @@ export function CommentsScreen({ route }: RootScreenProps<'Comments'>) {
             renderItem={({ item }) => (
               <View>
                 <CommentItem comment={item} />
-                {item.replies?.map((r) => <CommentItem key={r._id} comment={r} reply />)}
+                {item.replies?.map((r) => (
+                  <CommentItem key={r._id} comment={r} reply />
+                ))}
               </View>
             )}
           />
@@ -105,7 +107,17 @@ export function CommentsScreen({ route }: RootScreenProps<'Comments'>) {
             onSubmitEditing={submit}
             returnKeyType="send"
             accessibilityLabel="Write a comment"
-            style={{ flex: 1, marginHorizontal: 12, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.ink[700], color: colors.text.primary, fontFamily: fonts.medium, fontSize: 14 }}
+            style={{
+              flex: 1,
+              marginHorizontal: 12,
+              height: 44,
+              paddingHorizontal: 16,
+              borderRadius: 22,
+              backgroundColor: colors.ink[700],
+              color: colors.text.primary,
+              fontFamily: fonts.medium,
+              fontSize: 14,
+            }}
           />
           <Touchable
             haptic

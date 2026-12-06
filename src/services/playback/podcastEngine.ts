@@ -19,7 +19,12 @@ export const createPodcastEngine = (): PlaybackEngine & { video: VideoPlaybackEn
   for (const e of [audio, video]) {
     e.onProgress((p) => e === active && progress.forEach((l) => l(p)));
     e.onEnded(() => e === active && ended.forEach((l) => l()));
-    e.onPlayingChange((playing) => e === active && playingChange.forEach((l) => l(playing)));
+    e.onPlayingChange((playing) => {
+      if (e === active) playingChange.forEach((l) => l(playing));
+      // Invariant: only the active engine may sound. If the other one starts (a stale lock-screen
+      // or headphone "play"), stop it at once.
+      else if (playing) e.pause();
+    });
     e.onDuration((d) => e === active && durationChange.forEach((l) => l(d)));
   }
 
@@ -27,11 +32,20 @@ export const createPodcastEngine = (): PlaybackEngine & { video: VideoPlaybackEn
     video,
     load(source: PlaybackSource) {
       const next = source.video && source.url ? video : audio;
-      if (next !== active) active.pause();
+      if (next !== active) {
+        // Fully let go of the previous engine (not just pause): its lock-screen / notification
+        // controls would otherwise be able to resume it on top of the new one.
+        if (active.unload) active.unload();
+        else active.pause();
+      }
       active = next;
       next.load(source);
     },
     play: () => active.play(),
+    unload() {
+      audio.unload?.();
+      video.unload?.();
+    },
     pause: () => active.pause(),
     seek: (p) => active.seek(p),
     setRate(rate) {

@@ -21,6 +21,7 @@ import { isVideo, ownerName, ownerOf, ownerRoute, playbackUrl } from '@/utils/po
 import { sharePodcast } from '@/utils/share';
 import { fillsScreen, fitRect, useVideoAspect } from '../videoLayout';
 import { ReelScrubber } from './ReelScrubber';
+import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
 
 /** A view is counted once the clip has been on screen this long. */
 const VIEW_AFTER_MS = 2000;
@@ -99,11 +100,23 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
     [onScrubbingChange],
   );
 
-  // Only the visible clip plays; leaving it pauses and rewinds it.
+  // Only the visible clip plays; leaving it pauses and rewinds it. Playing takes the app's media
+  // focus (pauses the podcast player / a preview); if something else takes it, the clip pauses
+  // and shows as paused (tap to resume).
+  const focusId = `reel:${clip._id}`;
   useEffect(() => {
-    if (active && !userPaused) player.play();
-    else player.pause();
-  }, [active, userPaused, player]);
+    if (active && !userPaused) {
+      claimMediaFocus(focusId, () => {
+        player.pause();
+        setUserPaused(true);
+      });
+      player.play();
+    } else {
+      player.pause();
+      releaseMediaFocus(focusId);
+    }
+  }, [active, userPaused, player, focusId]);
+  useEffect(() => () => releaseMediaFocus(focusId), [focusId]);
 
   // Leaving a clip clears its manual pause, so it plays when swiped back to.
   // (Adjusting state during render is React's pattern for "reset on prop change".)
@@ -119,7 +132,14 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
 
   const retry = () => {
     setFirstFrame(false);
-    void player.replaceAsync(source).then(() => player.play());
+    void player.replaceAsync(source).then(() => {
+      if (!active) return;
+      claimMediaFocus(focusId, () => {
+        player.pause();
+        setUserPaused(true);
+      });
+      player.play();
+    });
   };
 
   /* -------------------------------------------------------- engagement */

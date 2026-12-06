@@ -27,6 +27,8 @@ export const endpoints = {
     home: '/podcast/get-home-data',
     all: '/podcast/all', // ?type=clip|episode&sort=popular&category=&exclude=&searchTerm=&page=&limit=
     single: (id: string) => `/podcast/get-single/${id}`,
+    /** Series' next episodes, else random from the same category (`?exclude=a,b&limit=`). */
+    upNext: (id: string) => `/podcast/up-next/${id}`,
     myPodcasts: '/podcast/my-podcasts',
     create: '/podcast/create',
     update: (id: string) => `/podcast/update/${id}`,

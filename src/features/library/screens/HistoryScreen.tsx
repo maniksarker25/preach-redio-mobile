@@ -12,7 +12,6 @@ import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useMediaActions } from '@/hooks/useMediaActions';
 import { flattenHistory, useGetWatchHistoryInfiniteQuery, type HistoryEntry } from '@/store/api/historyApi';
 import { colors, GUTTER } from '@/theme';
-import { isClip } from '@/utils/podcast';
 import { MediaRow, MediaRowSkeleton } from '@/components/cards/MediaRow';
 import { formatCount, timeAgo } from '@/utils/format';
 
@@ -27,7 +26,6 @@ const Gap = () => <View className="h-4" />;
 export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
   const history = useGetWatchHistoryInfiniteQuery();
   const items = useMemo(() => flattenHistory(history.data?.pages), [history.data?.pages]);
-  const episodes = useMemo(() => items.map((e) => e.podcast).filter((p) => !isClip(p)), [items]);
   const { play } = useMediaActions();
   const { width } = useWindowDimensions();
   const bottom = useBottomSpace();
@@ -75,7 +73,7 @@ export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
           keyExtractor={entryKey}
           // Clips open the reels viewer; episodes play with the other history episodes as the queue.
           renderItem={({ item }) => (
-            <MediaRow podcast={item.podcast} meta={`${formatCount(item.podcast.totalView)} views · ${timeAgo(item.playedAt)}`} thumbWidth={thumbWidth} onPress={(p) => play(p, episodes)} />
+            <MediaRow podcast={item.podcast} meta={`${formatCount(item.podcast.totalView)} views · ${timeAgo(item.playedAt)}`} thumbWidth={thumbWidth} onPress={(p) => play(p)} />
           )}
           ItemSeparatorComponent={Gap}
           contentContainerStyle={{ paddingHorizontal: GUTTER, paddingTop: 4, paddingBottom: bottom }}
