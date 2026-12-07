@@ -11,7 +11,7 @@ import { usePodcasts } from '@/hooks/queries';
 import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useMediaActions } from '@/hooks/useMediaActions';
 import { useGetEpisodeFeedInfiniteQuery, type EpisodeSort } from '@/store/api/episodesApi';
-import { flattenPodcastPages, useGetClipsInfiniteQuery } from '@/store/api/reelsApi';
+import { flattenPodcastPages, useGetClipFeedInfiniteQuery } from '@/store/api/reelsApi';
 import type { PodcastQuery } from '@/services/repositories';
 import { colors } from '@/theme';
 
@@ -86,7 +86,8 @@ function EpisodeList({ title, query }: RootScreenProps<'PodcastList'>['route']['
 
 /** Praise Clips "See all": the live clip feed, paged as the user scrolls; a tap opens the reels viewer there. */
 function ClipList({ title }: { title: string }) {
-  const feed = useGetClipsInfiniteQuery();
+  // No refetch on reconnect: it would rebuild the list without the clips seen meanwhile and shift it.
+  const feed = useGetClipFeedInfiniteQuery(undefined, { refetchOnReconnect: false });
   const clips = useMemo(() => flattenPodcastPages(feed.data?.pages), [feed.data?.pages]);
   const { play } = useMediaActions();
   const bottom = useBottomSpace(false);

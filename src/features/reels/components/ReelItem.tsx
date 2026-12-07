@@ -13,10 +13,10 @@ import { AppText } from '@/components/common/AppText';
 import { Touchable } from '@/components/common/Touchable';
 import { Artwork, Scrim } from '@/components/media/Artwork';
 import { ProgressLine } from '@/components/media/Seekbar';
-import { useGetClipQuery, useRecordClipViewMutation, useToggleClipBookmarkMutation, useToggleClipLikeMutation } from '@/store/api/reelsApi';
+import { useGetClipQuery, useMarkClipSeenMutation, useRecordClipViewMutation, useToggleClipBookmarkMutation, useToggleClipLikeMutation } from '@/store/api/reelsApi';
 import { colors } from '@/theme';
 import type { Podcast } from '@/types/models';
-import { formatCount } from '@/utils/format';
+import { formatCount, podcastSeconds } from '@/utils/format';
 import { isVideo, ownerName, ownerOf, ownerRoute, playbackUrl } from '@/utils/podcast';
 import { sharePodcast } from '@/utils/share';
 import { fillsScreen, fitRect, useVideoAspect } from '../videoLayout';
@@ -25,6 +25,8 @@ import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFoc
 
 /** A view is counted once the clip has been on screen this long. */
 const VIEW_AFTER_MS = 2000;
+/** A clip counts as seen (left out of the feed for 90 days) after half of it or this many seconds, whichever is first. */
+const SEEN_AFTER_SEC = 10;
 const FILL = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } as const;
 
 const Action = ({
@@ -150,6 +152,7 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
   const [toggleLike] = useToggleClipLikeMutation();
   const [toggleBookmark] = useToggleClipBookmarkMutation();
   const [recordView] = useRecordClipViewMutation();
+  const [markSeen] = useMarkClipSeenMutation();
 
   const liked = Boolean(detail?.isLike);
   const bookmarked = Boolean(detail?.isBookmark);
@@ -167,6 +170,22 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
     }, VIEW_AFTER_MS);
     return () => clearTimeout(t);
   }, [active, clip._id, recordView]);
+
+  // "Seen" once it has played past half (or 10 s); sent once per mount. The list is not changed here:
+  // the clip only leaves the feed on its next load, so nothing jumps while the user scrolls.
+  const markedSeen = useRef(false);
+  useEffect(() => {
+    if (!active || markedSeen.current) return;
+    const sub = player.addListener('timeUpdate', ({ currentTime }) => {
+      if (markedSeen.current) return;
+      const total = player.duration > 0 ? player.duration : podcastSeconds(clip);
+      if (currentTime >= (total > 0 ? Math.min(SEEN_AFTER_SEC, total / 2) : SEEN_AFTER_SEC)) {
+        markedSeen.current = true;
+        void markSeen(clip._id);
+      }
+    });
+    return () => sub.remove();
+  }, [active, clip, markSeen, player]);
 
   const heart = useSharedValue(0);
   const heartStyle = useAnimatedStyle(() => ({ opacity: heart.value, transform: [{ scale: 0.6 + heart.value * 0.6 }] }));

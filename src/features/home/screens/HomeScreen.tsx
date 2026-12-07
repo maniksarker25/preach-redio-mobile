@@ -13,7 +13,7 @@ import { useBottomSpace } from '@/hooks/useBottomSpace';
 import { useMediaActions } from '@/hooks/useMediaActions';
 import { useGetCategoryListQuery, useGetTopFavoritesQuery } from '@/store/api/discoverApi';
 import { useGetHomeRailQuery } from '@/store/api/episodesApi';
-import { useGetRandomClipsQuery } from '@/store/api/reelsApi';
+import { useGetClipRailQuery } from '@/store/api/reelsApi';
 import { colors, GUTTER } from '@/theme';
 import type { Broadcaster } from '@/types/broadcaster';
 import type { Category, Podcast } from '@/types/models';
@@ -55,13 +55,13 @@ export function HomeScreen({ navigation }: TabScreenProps<'Home'>) {
   const data = feed.data;
   // Live: Just In, Faith Hits and Praise Clips (first page of each feed). The rest of home is still mock.
   // Live rails, a new random pick on every visit / pull-to-refresh: Just In (from the 30 newest),
-  // Faith Hits (from the 30 most viewed), Praise Clips (from the 100 newest clips).
+  // Faith Hits (from the 30 most viewed), Praise Clips (unseen clips first).
   const fresh = { refetchOnMountOrArgChange: true } as const;
   const justIn = useGetHomeRailQuery('newest', fresh);
   const faithHits = useGetHomeRailQuery('popular', fresh);
   const justInItems = justIn.data ?? EMPTY;
   const faithHitsItems = faithHits.data ?? EMPTY;
-  const clipFeed = useGetRandomClipsQuery(undefined, fresh);
+  const clipFeed = useGetClipRailQuery(undefined, fresh);
   const clips = clipFeed.data ?? EMPTY;
   // A pull-to-refresh, not the first load (that shows skeletons).
   const isRefreshing = (q: typeof justIn) => q.isFetching && !q.isLoading;

@@ -1,7 +1,6 @@
 /* Static brand assets, copied from the Flutter app (potcast_app/assets). */
 export const logoMark = require('./images/logo-mark.png') as number;
 export const logoWordmark = require('./images/logo-wordmark.png') as number;
-export const introImage = require('./images/intro.png') as number;
 
 /** Same font files as the Flutter app; keys match `fonts` in theme/tokens.js. */
 export const appFonts = {

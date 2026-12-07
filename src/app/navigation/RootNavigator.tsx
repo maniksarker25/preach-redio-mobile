@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
-import { OnboardingScreen } from '@/features/auth/screens/OnboardingScreen';
 import { CreateSheetScreen } from '@/features/creator/screens/CreateSheetScreen';
 import { GoLiveScreen } from '@/features/creator/screens/GoLiveScreen';
 import { MyPodcastsScreen } from '@/features/creator/screens/MyPodcastsScreen';
@@ -34,7 +33,7 @@ import { ContentPageScreen, FaqScreen, SupportScreen } from '@/features/settings
 import { SettingsScreen } from '@/features/settings/screens/SettingsScreen';
 import { useGetMyProfileQuery } from '@/store/api/authApi';
 import { useAppSelector } from '@/store/hooks';
-import { selectCurrentUser, selectHasOnboarded, selectIsAuthenticated } from '@/store/slices/authSlice';
+import { selectCurrentUser, selectIsAuthenticated } from '@/store/slices/authSlice';
 import { onPushSignedIn, onPushSignedOut } from '@/services/push/pushNotifications';
 import { colors } from '@/theme';
 import { AuthNavigator } from './AuthNavigator';
@@ -61,12 +60,11 @@ const modal: NativeStackNavigationOptions = {
 };
 
 /**
- * Signed out → onboarding / auth. Signed in → tabs + every detail, player and
+ * Signed out → auth (Login first). Signed in → tabs + every detail, player and
  * modal screen. Switching `session` swaps the whole tree (no back into auth).
  */
 export function RootNavigator() {
   const signedIn = useAppSelector(selectIsAuthenticated);
-  const hasOnboarded = useAppSelector(selectHasOnboarded);
   // Refresh the saved profile on launch; an expired session is refreshed or logged out by the base query.
   useGetMyProfileQuery(undefined, { skip: !signedIn });
 
@@ -86,10 +84,7 @@ export function RootNavigator() {
       }}
     >
       {!signedIn ? (
-        <>
-          {!hasOnboarded ? <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ animation: 'fade' }} /> : null}
-          <Stack.Screen name="Auth" component={AuthNavigator} options={{ animation: 'fade' }} />
-        </>
+        <Stack.Screen name="Auth" component={AuthNavigator} options={{ animation: 'fade' }} />
       ) : (
         <>
           <Stack.Screen name="Main" component={MainTabs} options={{ animation: 'fade' }} />

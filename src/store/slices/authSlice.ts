@@ -18,7 +18,6 @@ export interface AuthState {
   user: User | null;
   profile: NormalUserProfile | null;
   creatorApproved: boolean | null;
-  hasOnboarded: boolean;
   /** Mirrors the RevenueCat entitlement; mocked until purchases are wired. */
   isPremium: boolean;
 }
@@ -29,7 +28,6 @@ const initialState: AuthState = {
   user: null,
   profile: null,
   creatorApproved: null,
-  hasOnboarded: false,
   isPremium: false,
 };
 
@@ -44,7 +42,6 @@ const authSlice = createSlice({
       state.user = payload.user;
       state.profile = payload.profile;
       state.creatorApproved = payload.creatorApproved ?? null;
-      state.hasOnboarded = true;
     },
     /** A new access token from `/auth/refresh-token`. */
     tokenRefreshed(state, { payload }: PayloadAction<string>) {
@@ -64,20 +61,17 @@ const authSlice = createSlice({
     roleChanged(state, { payload }: PayloadAction<UserRole>) {
       if (state.user) state.user.role = payload;
     },
-    onboardingCompleted(state) {
-      state.hasOnboarded = true;
-    },
     premiumChanged(state, { payload }: PayloadAction<boolean>) {
       state.isPremium = payload;
     },
-    /** Clear the session but remember that onboarding was seen. */
+    /** Clear the session but keep the premium flag. */
     loggedOut(state) {
-      return { ...initialState, hasOnboarded: state.hasOnboarded, isPremium: state.isPremium };
+      return { ...initialState, isPremium: state.isPremium };
     },
   },
 });
 
-export const { setCredentials, tokenRefreshed, profileLoaded, profilePatched, roleChanged, onboardingCompleted, premiumChanged, loggedOut } = authSlice.actions;
+export const { setCredentials, tokenRefreshed, profileLoaded, profilePatched, roleChanged, premiumChanged, loggedOut } = authSlice.actions;
 export default authSlice.reducer;
 
 /* ------------------------------------------------------------ selectors */
@@ -91,5 +85,4 @@ export const selectCurrentUser = (s: WithAuth) => s.auth.user;
 export const selectProfile = (s: WithAuth) => s.auth.profile;
 export const selectIsCreator = (s: WithAuth) => s.auth.user?.role === 'creator';
 export const selectCreatorApproved = (s: WithAuth) => s.auth.creatorApproved;
-export const selectHasOnboarded = (s: WithAuth) => s.auth.hasOnboarded;
 export const selectIsPremium = (s: WithAuth) => s.auth.isPremium;

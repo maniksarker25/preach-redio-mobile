@@ -6,7 +6,7 @@ import type { RootScreenProps } from '@/app/navigation/types';
 import { IconButton } from '@/components/common/IconButton';
 import { ErrorState } from '@/components/common/States';
 import { Screen } from '@/components/layouts/Screen';
-import { flattenPodcastPages, useGetClipQuery, useGetClipsInfiniteQuery } from '@/store/api/reelsApi';
+import { flattenPodcastPages, useGetClipQuery, useGetClipFeedInfiniteQuery } from '@/store/api/reelsApi';
 import { colors } from '@/theme';
 import { ReelsFeed } from '../components/ReelsFeed';
 
@@ -17,7 +17,8 @@ import { ReelsFeed } from '../components/ReelsFeed';
 export function ReelsViewerScreen({ route, navigation }: RootScreenProps<'ReelsViewer'>) {
   const insets = useSafeAreaInsets();
   const { startId } = route.params;
-  const feed = useGetClipsInfiniteQuery();
+  // No refetch on reconnect: it would rebuild the list without the clips seen meanwhile and shift it.
+  const feed = useGetClipFeedInfiniteQuery(undefined, { refetchOnReconnect: false });
   const loaded = useMemo(() => flattenPodcastPages(feed.data?.pages), [feed.data?.pages]);
   const startLoaded = loaded.some((c) => c._id === startId);
   // The tapped clip may be on a page that isn't loaded yet — fetch it and show it first.

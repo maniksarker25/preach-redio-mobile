@@ -35,6 +35,10 @@ export const endpoints = {
     remove: (id: string) => `/podcast/delete-podcast/${id}`,
     globalSearch: '/podcast/global-search',
     view: (id: string) => `/podcast/view/${id}`,
+    /** Praise Clips, unseen first (`?exclude=a,b&limit=`). */
+    clipFeed: '/podcast/clip-feed',
+    /** The clip was actually watched (≥ half or 10 s): left out of the clip feed for 90 days. */
+    seen: (id: string) => `/podcast/seen/${id}`,
     feed: '/podcast/get-podcast-feed',
   },
   like: { toggle: (podcastId: string) => `/podcast/like-unlike/${podcastId}` },

@@ -24,7 +24,6 @@ export type MainTabParamList = {
 };
 
 export type RootStackParamList = {
-  Onboarding: undefined;
   Auth: NavigatorScreenParams<AuthStackParamList>;
   Main: NavigatorScreenParams<MainTabParamList>;
 
