@@ -9,6 +9,7 @@ import { reelsApi } from './api/reelsApi';
 import { store } from './index';
 import { useLibraryStore } from './libraryStore';
 import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
+import { createPlayCounter } from '@/services/playback/playCounter';
 
 export type NowPlaying = { kind: 'podcast'; podcast: Podcast } | { kind: 'live'; broadcaster: Broadcaster };
 
@@ -39,7 +40,6 @@ interface PlayerState {
   playLive: (broadcaster: Broadcaster) => void;
   toggle: () => void;
   pause: () => void;
-  seek: (seconds: number) => void;
   skipBy: (seconds: number) => void;
   next: () => void;
   previous: () => void;
@@ -58,6 +58,14 @@ const MAX_EXCLUDE = 100;
 /** The shared video player for `<VideoView>` on the player screen (video episodes only). */
 export const podcastVideoPlayer = engine.video.player;
 const SAVE_EVERY_SEC = 5;
+/**
+ * Listeners may only move with the ±10 s buttons (client rule). A jump the app did not ask for (lock-screen
+ * or notification scrubber, system full-screen controls) is undone. Allowed drift per tick, on top of the
+ * wall-clock time × speed, so slow ticks and a resume from the background never count as a jump.
+ */
+const JUMP_SLACK_SEC = 3;
+/** An app seek (±10 s, restart, resume point) is trusted until the player reports near its target, or this long. */
+const APP_SEEK_WINDOW_MS = 8000;
 /** Start fetching more when this many items (or fewer) are left after the current one. */
 const PREFETCH_AT = 2;
 
@@ -66,7 +74,7 @@ const PREFETCH_AT = 2;
  * The queue is endless: near its end, more podcasts are pulled from the feed
  * (`/podcast/all`, paged — the same idea as Flutter's podcast feed).
  */
-/** View count + server watch history. Signed-in listeners and creators only; a failure never affects playback. */
+/** Server watch history ("recently played"). Signed-in listeners and creators only; a failure never affects playback. */
 const recordView = (id: string) => {
   if (!store.getState().auth.accessToken) return;
   const request = store.dispatch(reelsApi.endpoints.recordClipView.initiate(id));
@@ -80,10 +88,54 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
   let lastSaved = 0;
   /** Played this session (most recent last): never offered again by up-next. */
   const playedIds: string[] = [];
+  /** Counts a play once half of the current podcast was really heard. */
+  const plays = createPlayCounter();
+
+  // Seek guard (see JUMP_SLACK_SEC).
+  let lastPos = 0;
+  let lastTickAt = 0;
+  let target: number | null = null;
+  let targetUntil = 0;
+  /** Every seek the app itself makes goes through here, so the guard lets it pass. */
+  const appSeek = (to: number) => {
+    const max = get().duration;
+    const clamped = Math.max(0, max > 0 ? Math.min(to, max) : to);
+    target = clamped;
+    targetUntil = Date.now() + APP_SEEK_WINDOW_MS;
+    lastPos = clamped;
+    engine.seek(clamped);
+  };
+  /** False when the jump to `position` did not come from the app (it is then undone). */
+  const acceptPosition = (position: number) => {
+    const now = Date.now();
+    const elapsed = lastTickAt ? (now - lastTickAt) / 1000 : 0;
+    lastTickAt = now;
+    if (target !== null) {
+      if (Math.abs(position - target) <= JUMP_SLACK_SEC || now > targetUntil) target = null;
+      lastPos = position;
+      return true;
+    }
+    const step = position - lastPos;
+    // Finished and rewound by the player itself (end of media): not a listener's jump.
+    const duration = get().duration;
+    if (duration > 0 && lastPos >= duration - JUMP_SLACK_SEC && position <= JUMP_SLACK_SEC) {
+      lastPos = position;
+      return true;
+    }
+    const allowedForward = elapsed * get().rate + JUMP_SLACK_SEC;
+    if (step < -JUMP_SLACK_SEC || step > allowedForward) {
+      appSeek(lastPos);
+      return false;
+    }
+    lastPos = position;
+    return true;
+  };
 
   engine.onProgress((position) => {
-    set({ position });
     const np = get().nowPlaying;
+    if (np?.kind === 'podcast' && !acceptPosition(position)) return;
+    set({ position });
+    if (np?.kind === 'podcast') plays.onPosition(position);
     if (np?.kind === 'podcast' && Math.abs(position - lastSaved) >= SAVE_EVERY_SEC) {
       lastSaved = position;
       useLibraryStore.getState().saveProgress(np.podcast._id, position);
@@ -103,7 +155,9 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
     if (get().nowPlaying?.kind === 'podcast' && get().isPlaying !== playing) set({ isPlaying: playing });
   });
   engine.onDuration((duration) => {
-    if (get().nowPlaying?.kind === 'podcast') set({ duration });
+    if (get().nowPlaying?.kind !== 'podcast') return;
+    set({ duration });
+    plays.setLength(duration);
   });
   engine.onEnded(() => {
     const np = get().nowPlaying;
@@ -148,6 +202,11 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
     const saved = useLibraryStore.getState().progress[podcast._id] ?? 0;
     const from = saved > 0 && saved < duration - 10 ? saved : 0;
     lastSaved = from;
+    // The load itself starts at `from`: trust the player's first reports.
+    target = from;
+    targetUntil = Date.now() + APP_SEEK_WINDOW_MS;
+    lastPos = from;
+    lastTickAt = 0;
     engine.load({
       url: playbackUrl(podcast),
       durationSec: duration,
@@ -160,7 +219,11 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
     takeFocus();
     engine.play();
     useLibraryStore.getState().recordPlay(podcast._id);
-    if (countView) recordView(podcast._id);
+    // A retry (countView false) reloads the same podcast: keep the time already heard.
+    if (countView) {
+      recordView(podcast._id);
+      plays.start(podcast._id, duration, from);
+    }
     const seen = playedIds.indexOf(podcast._id);
     if (seen >= 0) playedIds.splice(seen, 1);
     playedIds.push(podcast._id);
@@ -227,8 +290,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       releaseMediaFocus(MEDIA_FOCUS_ID);
       set({ isPlaying: false });
     },
-    seek: (seconds) => engine.seek(seconds),
-    skipBy: (seconds) => engine.seek(get().position + seconds),
+    skipBy: (seconds) => appSeek(get().position + seconds),
     next: () => {
       const { nowPlaying, queue, index } = get();
       if (nowPlaying?.kind !== 'podcast') return;
@@ -239,7 +301,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       const { nowPlaying, index, position } = get();
       if (nowPlaying?.kind !== 'podcast') return;
       // Like most players: restart the current podcast first, then step back.
-      if (position > 5 || index <= 0) engine.seek(0);
+      if (position > 5 || index <= 0) appSeek(0);
       else startAt(index - 1);
     },
     setRate: (rate) => {
@@ -259,6 +321,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => {
       if (engine.unload) engine.unload();
       else engine.pause();
       releaseMediaFocus(MEDIA_FOCUS_ID);
+      plays.reset();
       set({ nowPlaying: null, isPlaying: false, position: 0, duration: 0, queue: [], index: -1 });
     },
   };

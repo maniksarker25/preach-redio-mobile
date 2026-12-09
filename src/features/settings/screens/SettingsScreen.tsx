@@ -45,7 +45,7 @@ function DeleteAccountModal({ visible, isCreator, onClose }: { visible: boolean;
             <AppText variant="h3">Delete your account?</AppText>
             <AppText variant="bodySm" tone="secondary" className="mt-2">
               {isCreator
-                ? 'This permanently deletes your account and your podcasts, with their likes, bookmarks and comments.'
+                ? 'This permanently deletes your account and your content, with their likes, bookmarks and comments.'
                 : 'This permanently deletes your account, playlists and history.'}{' '}
               This can’t be undone.
             </AppText>

@@ -18,9 +18,10 @@ import { HighlightText } from './HighlightText';
  * Flat row on the page background so it reads as content.
  */
 export const PodcastResult = memo(function PodcastResult({ podcast, query, onPress }: { podcast: Podcast; query: string; onPress: (p: Podcast) => void }) {
-  const kind = isClip(podcast) ? 'Clip' : isVideo(podcast) ? 'Video' : 'Podcast';
+  const kind = isClip(podcast) ? 'Clip' : podcast.category?.name || (isVideo(podcast) ? 'Video' : '');
+  const meta = [kind, ownerName(podcast), formatLength(podcastSeconds(podcast))].filter(Boolean).join(' · ');
   return (
-    <Touchable onPress={() => onPress(podcast)} scaleTo={0.985} className="flex-row items-center py-2.5" accessibilityLabel={`${kind}: ${podcast.title}`}>
+    <Touchable onPress={() => onPress(podcast)} scaleTo={0.985} className="flex-row items-center py-2.5" accessibilityLabel={kind ? `${kind}: ${podcast.title}` : podcast.title}>
       <Artwork uri={podcast.coverImage} width={64} height={64} radius={10}>
         {isVideo(podcast) ? (
           <View style={{ position: 'absolute', right: 4, bottom: 4 }} className="rounded-full bg-black/60 p-1">
@@ -31,7 +32,7 @@ export const PodcastResult = memo(function PodcastResult({ podcast, query, onPre
       <View className="ml-3.5 flex-1">
         <HighlightText text={podcast.title} query={query} variant="title" numberOfLines={2} className="text-[15px]" />
         <AppText variant="caption" tone="muted" numberOfLines={1} className="mt-1">
-          {kind} · {ownerName(podcast)} · {formatLength(podcastSeconds(podcast))}
+          {meta}
         </AppText>
       </View>
       <View className="ml-3 h-9 w-9 items-center justify-center rounded-full bg-white/10">
@@ -77,7 +78,7 @@ export const CreatorResult = memo(function CreatorResult({ creator, query, onPre
           <View className="flex-row items-center gap-1">
             <Headphones size={11} color={colors.text.muted} />
             <AppText variant="caption" tone="muted">
-              {formatCount(creator.totalViews)} plays{creator.podcastCount ? ` · ${creator.podcastCount} podcasts` : ''}
+              {formatCount(creator.totalViews)} plays{creator.podcastCount ? ` · ${creator.podcastCount} content` : ''}
             </AppText>
           </View>
         </View>

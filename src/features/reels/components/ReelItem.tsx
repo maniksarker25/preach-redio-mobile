@@ -22,8 +22,9 @@ import { sharePodcast } from '@/utils/share';
 import { fillsScreen, fitRect, useVideoAspect } from '../videoLayout';
 import { ReelScrubber } from './ReelScrubber';
 import { claimMediaFocus, releaseMediaFocus } from '@/services/playback/mediaFocus';
+import { createPlayCounter } from '@/services/playback/playCounter';
 
-/** A view is counted once the clip has been on screen this long. */
+/** The clip is added to watch history once it has been on screen this long (plays: services/playback/playCounter). */
 const VIEW_AFTER_MS = 2000;
 /** A clip counts as seen (left out of the feed for 90 days) after half of it or this many seconds, whichever is first. */
 const SEEN_AFTER_SEC = 10;
@@ -160,7 +161,7 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
   const comments = detail?.totalComments ?? clip.totalComments ?? 0;
   const ready = Boolean(detail);
 
-  // Count one view per mount once the clip has actually been watched for a moment.
+  // Add it to watch history once per mount, after it has been on screen for a moment.
   const viewed = useRef(false);
   useEffect(() => {
     if (!active || viewed.current) return;
@@ -174,6 +175,18 @@ export const ReelItem = memo(function ReelItem({ clip, height, active, bottomIns
   // "Seen" once it has played past half (or 10 s); sent once per mount. The list is not changed here:
   // the clip only leaves the feed on its next load, so nothing jumps while the user scrolls.
   const markedSeen = useRef(false);
+  // One play once half of the clip was really watched (looping back or scrubbing ahead adds nothing).
+  const [plays] = useState(createPlayCounter);
+  const clipLength = podcastSeconds(clip);
+  useEffect(() => {
+    if (!active) return;
+    plays.start(clip._id, clipLength, player.currentTime);
+    const sub = player.addListener('timeUpdate', ({ currentTime }) => {
+      if (player.duration > 0) plays.setLength(player.duration);
+      plays.onPosition(currentTime);
+    });
+    return () => sub.remove();
+  }, [active, clip._id, clipLength, player, plays]);
   useEffect(() => {
     if (!active || markedSeen.current) return;
     const sub = player.addListener('timeUpdate', ({ currentTime }) => {

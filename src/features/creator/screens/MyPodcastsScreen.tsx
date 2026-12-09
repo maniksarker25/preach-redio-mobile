@@ -48,7 +48,7 @@ export function MyPodcastsScreen({ navigation }: RootScreenProps<'MyPodcasts'>) 
 
   return (
     <Screen>
-      <ScreenHeader title="My podcasts" right={<IconButton icon={Plus} variant="brand" size={20} onPress={() => navigation.navigate('CreateSheet')} accessibilityLabel="Create" />} />
+      <ScreenHeader title="My Content" right={<IconButton icon={Plus} variant="brand" size={20} onPress={() => navigation.navigate('CreateSheet')} accessibilityLabel="Create" />} />
       <View style={{ paddingHorizontal: GUTTER }} className="gap-4 pb-3">
         <View className="flex-row rounded-lg border border-line bg-ink-800 py-4">
           <View className="flex-1 items-center">

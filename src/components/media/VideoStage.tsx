@@ -30,19 +30,7 @@ interface VideoStageProps {
  * The video surface with auto-hiding overlay controls.
  * The poster stands in for the video until a real player (expo-video) is wired.
  */
-export const VideoStage = memo(function VideoStage({
-  poster,
-  width,
-  height,
-  playing,
-  position,
-  duration,
-  onToggle,
-  onSeek,
-  onSkip,
-  expanded,
-  onToggleExpanded,
-}: VideoStageProps) {
+export const VideoStage = memo(function VideoStage({ poster, width, height, playing, position, duration, onToggle, onSeek, onSkip, expanded, onToggleExpanded }: VideoStageProps) {
   const [visible, setVisible] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -93,12 +81,18 @@ export const VideoStage = memo(function VideoStage({
               {formatClock(position)}
             </AppText>
             <View className="flex-1">
-              <Seekbar compact position={position} duration={duration} onSeek={(s) => { onSeek(s); scheduleHide(); }} />
+              <Seekbar compact position={position} duration={duration} />
             </View>
             <AppText variant="caption" tone="secondary" style={{ fontVariant: ['tabular-nums'] }}>
               {formatClock(duration)}
             </AppText>
-            <IconButton icon={expanded ? Minimize2 : Maximize2} size={18} color={colors.white} onPress={interact(onToggleExpanded)} accessibilityLabel={expanded ? 'Exit theatre mode' : 'Theatre mode'} />
+            <IconButton
+              icon={expanded ? Minimize2 : Maximize2}
+              size={18}
+              color={colors.white}
+              onPress={interact(onToggleExpanded)}
+              accessibilityLabel={expanded ? 'Exit theatre mode' : 'Theatre mode'}
+            />
           </View>
         </Animated.View>
       ) : null}

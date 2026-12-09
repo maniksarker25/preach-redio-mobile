@@ -34,7 +34,10 @@ export const endpoints = {
     update: (id: string) => `/podcast/update/${id}`,
     remove: (id: string) => `/podcast/delete-podcast/${id}`,
     globalSearch: '/podcast/global-search',
+    /** Playback started: "recently played" (watch history) only. */
     view: (id: string) => `/podcast/view/${id}`,
+    /** Half of it was heard: counts one play (`{ listenedSeconds }`). */
+    play: (id: string) => `/podcast/play/${id}`,
     /** Praise Clips, unseen first (`?exclude=a,b&limit=`). */
     clipFeed: '/podcast/clip-feed',
     /** The clip was actually watched (≥ half or 10 s): left out of the clip feed for 90 days. */

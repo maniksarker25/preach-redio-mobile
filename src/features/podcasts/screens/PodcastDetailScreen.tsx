@@ -141,7 +141,7 @@ export function PodcastDetailScreen({ route, navigation }: RootScreenProps<'Podc
         <View style={{ paddingHorizontal: GUTTER }} className="mt-7">
           <View className="flex-row flex-wrap gap-2">
             {/* The category screen is not live yet, so this is a label for now. */}
-            <Chip label={p.category.name} />
+            {p.category.name ? <Chip label={p.category.name} /> : null}
           </View>
 
           <AppText variant="h1" className="mt-4">

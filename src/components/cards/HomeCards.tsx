@@ -101,7 +101,7 @@ export const GridCard = memo(function GridCard({ podcast, width, onPress }: { po
         {podcast.title}
       </AppText>
       <AppText variant="caption" tone="muted" numberOfLines={1}>
-        {podcast.category.name} · {formatLength(podcastSeconds(podcast))}
+        {[podcast.category.name, formatLength(podcastSeconds(podcast))].filter(Boolean).join(' · ')}
       </AppText>
     </Touchable>
   );

@@ -19,6 +19,7 @@ export const Avatar = memo(function Avatar({ uri, name, size = 44, live, ring }:
   const [failed, setFailed] = useState(false);
   const pad = live || ring ? 2.5 : 0;
   const inner = size - pad * 2;
+  const fontSize = Math.max(11, Math.round(inner * 0.36));
 
   const face =
     uri && !failed ? (
@@ -36,7 +37,7 @@ export const Avatar = memo(function Avatar({ uri, name, size = 44, live, ring }:
         colors={[colors.ink[600], colors.ink[700]]}
         style={{ width: inner, height: inner, borderRadius: inner / 2, alignItems: 'center', justifyContent: 'center' }}
       >
-        <AppText variant="label" tone="secondary" style={{ fontSize: Math.max(11, inner * 0.36) }}>
+        <AppText variant="label" tone="secondary" style={{ fontSize, lineHeight: Math.round(fontSize * 1.25), textAlign: 'center', includeFontPadding: false }}>
           {initials(name)}
         </AppText>
       </LinearGradient>

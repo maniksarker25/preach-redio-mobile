@@ -163,7 +163,7 @@ export function PlaylistScreen({ route, navigation }: RootScreenProps<'Playlist'
         renderItem={({ item }) => (
           <MediaRow
             podcast={item}
-            meta={`${item.category.name} · ${formatCount(item.totalView)} views`}
+            meta={[item.category.name, `${formatCount(item.totalView)} views`].filter(Boolean).join(' · ')}
             thumbWidth={thumbWidth}
             onPress={(p) => play(p, episodes)}
             trailing={

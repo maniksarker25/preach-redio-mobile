@@ -251,7 +251,7 @@ export function UploadScreen({ route, navigation }: RootScreenProps<'Upload'>) {
           icon={CheckCircle2}
           title="Published"
           message={isAudio ? 'Your message is live for your listeners.' : 'Your message is live. We’re optimizing it for smooth streaming; it plays right away in the meantime.'}
-          actionLabel="View my podcasts"
+          actionLabel="View my content"
           onAction={() => navigation.replace('MyPodcasts')}
         />
       </Screen>

@@ -101,7 +101,7 @@ export function ProfileScreen({ navigation }: TabScreenProps<'Profile'>) {
           {isCreator ? (
             <>
               <ProfileRow icon={Pencil} label="Edit Profile" onPress={go.edit} />
-              <ProfileRow icon={Mic} label="My Contents" onPress={go.contents} />
+              <ProfileRow icon={Mic} label="My Content" onPress={go.contents} />
               <ProfileRow icon={Gem} label="Upgrade" onPress={go.upgrade} />
               <ProfileRow icon={Headphones} label="My playlist" onPress={go.playlists} />
               <ProfileRow icon={Settings} label="Settings" onPress={go.settings} />

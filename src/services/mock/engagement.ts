@@ -88,7 +88,7 @@ export const contentPages: Record<ContentPage['key'], ContentPage> = {
     key: 'about',
     title: 'About Preach Radio',
     updatedAt: daysAgo(40),
-    body: 'Preach Radio brings radio stations, podcasts, video and live broadcasts together in one app, for listeners, creators and stations.\n\nWe believe the Word belongs everywhere people are: on the commute, in the kitchen, on a night shift. Preach Radio gives preachers, worship leaders and ministries one home to share their messages, and gives listeners one place to find them.\n\nListen. Watch. Go live.',
+    body: 'Preach Radio brings radio stations, sermons, video and live broadcasts together in one app, for listeners, creators and stations.\n\nWe believe the Word belongs everywhere people are: on the commute, in the kitchen, on a night shift. Preach Radio gives preachers, worship leaders and ministries one home to share their messages, and gives listeners one place to find them.\n\nListen. Watch. Go live.',
   },
   terms: {
     key: 'terms',
@@ -100,7 +100,7 @@ export const contentPages: Record<ContentPage['key'], ContentPage> = {
     key: 'privacy',
     title: 'Privacy Policy',
     updatedAt: daysAgo(60),
-    body: 'We collect the information you give us (name, email, profile details) and information about how you use the app (listening history, likes, bookmarks) to provide and improve the service.\n\nWe never sell your personal data. You can delete your account at any time from Settings; deleting a creator account also deletes that creator’s podcasts.\n\nContact privacy@preachradio.com with any questions.',
+    body: 'We collect the information you give us (name, email, profile details) and information about how you use the app (listening history, likes, bookmarks) to provide and improve the service.\n\nWe never sell your personal data. You can delete your account at any time from Settings; deleting a creator account also deletes that creator’s content.\n\nContact privacy@preachradio.com with any questions.',
   },
 };
 

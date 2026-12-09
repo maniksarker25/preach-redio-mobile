@@ -43,6 +43,8 @@ export const PlayerVideo = memo(function PlayerVideo({ podcast, maxWidth, maxHei
         style={{ width: '100%', height: '100%' }}
         contentFit="contain"
         nativeControls={false}
+        // Full screen uses the system controls: no scrubbing there either (client rule; ±10 s stays in the app).
+        requiresLinearPlayback
         fullscreenOptions={{ enable: true }}
         allowsPictureInPicture={false}
       />

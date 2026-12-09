@@ -32,7 +32,7 @@ export const SearchInput = memo(function SearchInput({ value, onChangeText, onSu
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
-        placeholder="Podcasts, preachers, stations…"
+        placeholder="Content, preachers, stations…"
         placeholderTextColor={colors.text.muted}
         selectionColor={colors.brand[400]}
         autoFocus={autoFocus}
@@ -40,7 +40,7 @@ export const SearchInput = memo(function SearchInput({ value, onChangeText, onSu
         returnKeyType="search"
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        accessibilityLabel="Search podcasts and creators"
+        accessibilityLabel="Search content and creators"
         style={{ flex: 1, marginLeft: 10, color: colors.text.primary, fontFamily: fonts.semibold, fontSize: 16 }}
       />
       {value ? (

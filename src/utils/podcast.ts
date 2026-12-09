@@ -40,7 +40,7 @@ const CLIP_MAX_SECONDS = 120;
  */
 export const fromPopulatedPodcast = (p: Podcast): Podcast =>
   normalizePodcast(
-    { ...p, category: p.category ?? { _id: '', name: 'Podcast' }, subCategory: p.subCategory ?? { _id: '', name: '' } },
+    { ...p, category: p.category ?? { _id: '', name: '' }, subCategory: p.subCategory ?? { _id: '', name: '' } },
     podcastSeconds({ duration: p.duration ?? 0, durationSeconds: p.durationSeconds }) <= CLIP_MAX_SECONDS ? 'clip' : 'episode',
   );
 

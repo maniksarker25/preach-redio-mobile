@@ -33,7 +33,8 @@ const normalizeClip = (p: Podcast): Podcast => normalizePodcast(p, 'clip');
  * - `markClipSeen` POST /podcast/seen/:id             (watched ≥ half or 10 s)
  * - `getClip`      GET  /podcast/get-single/:id       (adds isLike / isBookmark and the populated source episode)
  * - `toggleClipLike` / `toggleClipBookmark` — optimistic on the `getClip` cache
- * - `recordClipView` POST /podcast/view/:id           (view count + watch history)
+ * - `recordClipView` POST /podcast/view/:id           (watch history / recently played)
+ * - `countPodcastPlay` POST /podcast/play/:id          (one play, after half was heard; services/playback/playCounter)
  */
 export const reelsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -139,6 +140,9 @@ export const reelsApi = baseApi.injectEndpoints({
 
     recordClipView: build.mutation<null, string>({
       query: (id) => ({ url: endpoints.podcast.view(id), method: 'POST' }),
+    }),
+    countPodcastPlay: build.mutation<{ counted: boolean; totalView?: number }, { id: string; listenedSeconds: number }>({
+      query: ({ id, listenedSeconds }) => ({ url: endpoints.podcast.play(id), method: 'POST', body: { listenedSeconds } }),
     }),
   }),
 });

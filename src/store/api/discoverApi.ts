@@ -2,7 +2,7 @@ import { endpoints } from '@/services/api/endpoints';
 import type { Paginated } from '@/types/api';
 import type { Broadcaster } from '@/types/broadcaster';
 import type { Category, LiveSessionSummary, Podcast } from '@/types/models';
-import { fromPopulatedPodcast, normalizePodcast } from '@/utils/podcast';
+import { fromPopulatedPodcast, isClip, normalizePodcast } from '@/utils/podcast';
 import { baseApi, type ApiErrorShape } from './baseApi';
 
 /** Results per page for search and the category feed. */
@@ -83,9 +83,13 @@ const nextPage = (last: Paginated<unknown>) => (last.meta.page < last.meta.total
  * - `getCategoryList`      GET /category/all-categories?limit=100
  * - `getTopFavorites`      GET /station/get-station + /creator/get-top-creators  (station first, then live → most viewed)
  * - `searchCreators`       GET /creator/get-top-creators?searchTerm=  (+ the station when its name matches)
- * - `searchPodcasts`       GET /podcast/all?searchTerm=&page=   (infinite; title, description or owner name)
+ * - `searchPodcasts`       GET /podcast/all?searchTerm=&type=episode|clip&page=   (infinite; title, description or owner name).
+ *   Clips never mix into the content results (client rule): they are searched only under the Praise Clips filter.
  * - `getCategoryFeed`      GET /podcast/all?type=episode&category=&sort=&page=   (infinite)
  */
+/** Search results are either content (episodes) or Praise Clips, never both. */
+export type SearchPodcastType = 'episode' | 'clip';
+
 export const discoverApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getCategoryList: build.query<Category[], void>({
@@ -122,10 +126,14 @@ export const discoverApi = baseApi.injectEndpoints({
       keepUnusedDataFor: 60,
     }),
 
-    searchPodcasts: build.infiniteQuery<Paginated<Podcast>, string, number>({
+    searchPodcasts: build.infiniteQuery<Paginated<Podcast>, { term: string; type: SearchPodcastType }, number>({
       infiniteQueryOptions: { initialPageParam: 1, getNextPageParam: nextPage },
-      query: ({ queryArg, pageParam }) => ({ url: endpoints.podcast.all, params: { searchTerm: queryArg, page: pageParam, limit: DISCOVER_PAGE_SIZE } }),
-      transformResponse: (res: Paginated<Podcast>) => ({ meta: res.meta, result: res.result.map(fromPopulatedPodcast) }),
+      query: ({ queryArg: { term, type }, pageParam }) => ({ url: endpoints.podcast.all, params: { searchTerm: term, type, page: pageParam, limit: DISCOVER_PAGE_SIZE } }),
+      // Untyped legacy rows are classified by length here too, so a clip can never slip into the other list.
+      transformResponse: (res: Paginated<Podcast>, _meta, { queryArg: { type } }) => ({
+        meta: res.meta,
+        result: res.result.map(fromPopulatedPodcast).filter((p) => isClip(p) === (type === 'clip')),
+      }),
       providesTags: [{ type: 'Podcast', id: 'LIST' }],
       keepUnusedDataFor: 60,
     }),

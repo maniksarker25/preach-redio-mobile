@@ -24,7 +24,8 @@ import type { Podcast } from '@/types/models';
 import { SearchInput } from '../components/SearchInput';
 import { CreatorResult, PodcastResult } from '../components/SearchResultCards';
 
-type Filter = 'all' | 'podcasts' | 'creators';
+/** `all` = creators + content. Praise Clips are only searched under their own filter (client rule). */
+type Filter = 'all' | 'podcasts' | 'clips' | 'creators';
 type Row = { kind: 'creator'; item: Broadcaster } | { kind: 'podcast'; item: Podcast };
 
 const SectionTitle = ({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) => (
@@ -41,9 +42,10 @@ const SectionTitle = ({ title, action, onAction }: { title: string; action?: str
 );
 
 /**
- * Search — one box for podcasts and creators (live backend). Results come back mixed in a single list
- * (creators first), each with its own card, filterable by type. Podcasts match the title, description
- * or owner name and load page by page; creators are approved creators plus the station.
+ * Search — one box for content, Praise Clips and creators (live backend). "All" lists creators first, then
+ * content (episodes). Clips never show there: only the Praise Clips filter searches them, so they don't mix
+ * into listening. Content and clips match the title, description or owner name and load page by page;
+ * creators are approved creators plus the station.
  */
 export function SearchScreen({ navigation }: RootScreenProps<'Search'>) {
   const [term, setTerm] = useState('');
@@ -51,7 +53,10 @@ export function SearchScreen({ navigation }: RootScreenProps<'Search'>) {
   const debounced = useDebouncedValue(term.trim(), 300);
   const searching = debounced.length >= 2;
   const creatorResults = useSearchCreatorsQuery(debounced, { skip: !searching });
-  const podcastResults = useSearchPodcastsInfiniteQuery(debounced, { skip: !searching });
+  const contentResults = useSearchPodcastsInfiniteQuery({ term: debounced, type: 'episode' }, { skip: !searching });
+  // Clips are fetched only once their filter is opened.
+  const clipResults = useSearchPodcastsInfiniteQuery({ term: debounced, type: 'clip' }, { skip: !searching || filter !== 'clips' });
+  const podcastResults = filter === 'clips' ? clipResults : contentResults;
   const podcasts = useMemo(() => flattenPodcastPages(podcastResults.data?.pages), [podcastResults.data?.pages]);
   const categories = useGetCategoryListQuery();
   const creators = useGetTopFavoritesQuery();
@@ -63,15 +68,19 @@ export function SearchScreen({ navigation }: RootScreenProps<'Search'>) {
   const remember = useCallback(() => addRecentSearch(debounced), [addRecentSearch, debounced]);
 
   const rows = useMemo<Row[]>(() => {
-    const c: Row[] = filter === 'podcasts' ? [] : (creatorResults.data ?? []).map((item) => ({ kind: 'creator', item }));
+    const c: Row[] = filter === 'all' || filter === 'creators' ? (creatorResults.data ?? []).map((item) => ({ kind: 'creator', item })) : [];
     const p: Row[] = filter === 'creators' ? [] : podcasts.map((item) => ({ kind: 'podcast', item }));
     return [...c, ...p];
   }, [filter, creatorResults.data, podcasts]);
 
-  const counts = { creators: creatorResults.data?.length ?? 0, podcasts: podcastResults.data?.pages[0]?.meta.total ?? podcasts.length };
+  const counts = {
+    creators: creatorResults.data?.length ?? 0,
+    podcasts: contentResults.data?.pages[0]?.meta.total ?? 0,
+    clips: clipResults.data?.pages[0]?.meta.total ?? 0,
+  };
 
   // Loading / error for what the current filter shows.
-  const showCreators = filter !== 'podcasts';
+  const showCreators = filter === 'all' || filter === 'creators';
   const showPodcasts = filter !== 'creators';
   const loading = (showCreators && creatorResults.isFetching && !creatorResults.data) || (showPodcasts && podcastResults.isLoading);
   const failed = (!showCreators || creatorResults.isError) && (!showPodcasts || podcastResults.isError);
@@ -152,11 +161,12 @@ export function SearchScreen({ navigation }: RootScreenProps<'Search'>) {
         </ScrollView>
       ) : (
         <>
-          <View className="flex-row gap-2 pb-2 pt-2" style={{ paddingHorizontal: GUTTER }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerStyle={{ gap: 8, paddingHorizontal: GUTTER, paddingTop: 8, paddingBottom: 8 }}>
             <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-            <Chip label={`Podcasts${counts.podcasts ? ` · ${counts.podcasts}` : ''}`} selected={filter === 'podcasts'} onPress={() => setFilter('podcasts')} />
+            <Chip label={`Content${counts.podcasts ? ` · ${counts.podcasts}` : ''}`} selected={filter === 'podcasts'} onPress={() => setFilter('podcasts')} />
+            <Chip label={`Praise Clips${counts.clips ? ` · ${counts.clips}` : ''}`} selected={filter === 'clips'} onPress={() => setFilter('clips')} />
             <Chip label={`Creators${counts.creators ? ` · ${counts.creators}` : ''}`} selected={filter === 'creators'} onPress={() => setFilter('creators')} />
-          </View>
+          </ScrollView>
           {loading && !rows.length ? (
             <ListSkeleton rows={6} />
           ) : failed && !rows.length ? (

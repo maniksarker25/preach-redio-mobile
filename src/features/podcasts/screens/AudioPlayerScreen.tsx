@@ -25,8 +25,7 @@ import { QueueCarousel } from '../components/QueueCarousel';
 const PlayerProgress = () => {
   const position = usePlayerStore((s) => s.position);
   const duration = usePlayerStore((s) => s.duration);
-  const seek = usePlayerStore((s) => s.seek);
-  return <Seekbar position={position} duration={duration} onSeek={seek} />;
+  return <Seekbar position={position} duration={duration} />;
 };
 
 const Jump = ({ seconds, onPress }: { seconds: number; onPress: () => void }) => {
@@ -139,7 +138,7 @@ export function AudioPlayerScreen({ navigation }: RootScreenProps<'AudioPlayer'>
             {podcast.title}
           </AppText>
           <AppText variant="caption" tone="muted" numberOfLines={1}>
-            {owner?.name ? `${owner.name} · ${podcast.category.name}` : podcast.category.name}
+            {[owner?.name, podcast.category.name].filter(Boolean).join(' · ')}
           </AppText>
         </Touchable>
         <IconButton icon={ListPlus} size={22} onPress={() => navigation.navigate('AddToPlaylist', { podcastId: podcast._id })} accessibilityLabel="Add to playlist" />

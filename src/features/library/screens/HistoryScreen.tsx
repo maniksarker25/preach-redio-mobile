@@ -98,7 +98,7 @@ export function HistoryScreen({ navigation }: TabScreenProps<'History'>) {
             ) : null
           }
           ListEmptyComponent={
-            <EmptyState icon={Clock} title="No history yet" message="Podcasts you play will show up here." actionLabel="Start listening" onAction={() => navigation.navigate('Home')} />
+            <EmptyState icon={Clock} title="No history yet" message="Content you play will show up here." actionLabel="Start listening" onAction={() => navigation.navigate('Home')} />
           }
         />
       )}
